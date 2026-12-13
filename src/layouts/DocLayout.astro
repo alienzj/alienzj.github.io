@@ -80,6 +80,15 @@ const { title, description, sidebar, currentSlug, headings = [] } = Astro.props;
       )}
     </div>
     <Footer />
+    <script is:inline>
+      // The dotfiles README uses a repo-relative logo path that does not
+      // resolve under /dotfiles/<slug>/. Serve a copy from the site root.
+      document
+        .querySelectorAll('.prose img[alt="HeyOS logo"]')
+        .forEach((img) => {
+          img.src = '/heyos-logo.svg';
+        });
+    </script>
   </body>
 </html>
 
@@ -153,6 +162,12 @@ const { title, description, sidebar, currentSlug, headings = [] } = Astro.props;
     min-width: 0;
   }
 
+  main.doc-content {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+
   .prose {
     max-width: 720px;
   }
@@ -176,6 +191,13 @@ const { title, description, sidebar, currentSlug, headings = [] } = Astro.props;
 
   .prose :global(h3) {
     margin-top: var(--space-10);
+  }
+
+  .prose :global(p[align="center"] img) {
+    display: inline-block;
+    margin: 0.15rem;
+    border: 0;
+    box-shadow: none;
   }
 
   .toc {

@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1e1e2e"/>
+      <stop offset="100%" stop-color="#313244"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#89b4fa"/>
+      <stop offset="100%" stop-color="#b4befe"/>
+    </linearGradient>
+    <linearGradient id="subtle" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0%" stop-color="#a6e3a1"/>
+      <stop offset="100%" stop-color="#94e2d5"/>
+    </linearGradient>
+    <filter id="glow">
+      <feGaussianBlur stdDeviation="3" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <!-- Background circle -->
+  <circle cx="256" cy="256" r="248" fill="url(#bg)" stroke="#45475a" stroke-width="4"/>
+
+  <!-- NixOS-inspired snowflake arms (subtle, background) -->
+  <g opacity="0.15" stroke="url(#subtle)" stroke-width="2" fill="none">
+    <!-- 6 snowflake arms -->
+    <line x1="256" y1="60" x2="256" y2="180"/>
+    <line x1="256" y1="332" x2="256" y2="452"/>
+    <line x1="90" y1="160" x2="190" y2="220" transform="rotate(60 256 256)"/>
+    <line x1="322" y1="292" x2="422" y2="352" transform="rotate(60 256 256)"/>
+    <line x1="90" y1="352" x2="190" y2="292" transform="rotate(-60 256 256)"/>
+    <line x1="322" y1="220" x2="422" y2="160" transform="rotate(-60 256 256)"/>
+  </g>
+
+  <!-- Central "H" monogram -->
+  <g filter="url(#glow)">
+    <!-- H left vertical -->
+    <rect x="155" y="128" width="28" height="256" rx="6" fill="url(#accent)"/>
+    <!-- H right vertical -->
+    <rect x="329" y="128" width="28" height="256" rx="6" fill="url(#accent)"/>
+    <!-- H crossbar -->
+    <rect x="155" y="230" width="202" height="28" rx="6" fill="url(#accent)"/>
+
+    <!-- Terminal cursor blink (right side of H crossbar) -->
+    <rect x="365" y="234" width="12" height="20" rx="3" fill="#cdd6f4" opacity="0.9">
+      <animate attributeName="opacity" values="0.9;0.1;0.9" dur="1s" repeatCount="indefinite"/>
+    </rect>
+  </g>
+
+  <!-- "HEY" text below -->
+  <text x="256" y="430" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="42" font-weight="700" fill="#cdd6f4" letter-spacing="8">HEY</text>
+
+  <!-- Subtitle -->
+  <text x="256" y="465" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="16" fill="#a6adc8" letter-spacing="3">NIXOS DOTFILES</text>
+</svg>

@@ -16,6 +16,14 @@ const doc = Astro.props;
 const { Content, headings } = await render(doc);
 
 const meta = getDocMeta(doc.id);
+const rootFileNames: Record<string, string> = {
+  readme: 'README.md',
+  agents: 'AGENTS.md',
+  changelog: 'CHANGELOG.md',
+};
+const editPath = doc.id.startsWith('docs/')
+  ? `${doc.id}.md`
+  : (rootFileNames[doc.id] ?? `${doc.id}.md`);
 
 // Build sidebar from all docs
 const allDocs = await getCollection('dotfiles');
@@ -28,11 +36,11 @@ const sidebar = groupBySection(allDocs.map((d) => ({ slug: d.id })));
   currentSlug={doc.id}
   headings={headings}
 >
-  <h1>{meta.title}</h1>
+  <div class="doc-kicker">{meta.section}</div>
   <Content />
   <footer style="margin-top: var(--space-20); padding-top: var(--space-8); border-top: 1px solid var(--border); font-size: 0.8125rem; color: var(--text-muted);">
     <a
-      href={`https://github.com/alienzj/dotfiles/edit/dev/docs/${doc.id}.md`}
+      href={`https://github.com/alienzj/dotfiles/edit/dev/${editPath}`}
       style="color: var(--text-muted); text-decoration: underline;"
       target="_blank"
       rel="noopener"
@@ -41,3 +49,15 @@ const sidebar = groupBySection(allDocs.map((d) => ({ slug: d.id })));
     </a>
   </footer>
 </DocLayout>
+
+<style>
+  .doc-kicker {
+    font-family: var(--font-mono);
+    font-size: 0.625rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: var(--space-4);
+  }
+</style>

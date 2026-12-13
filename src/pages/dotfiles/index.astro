@@ -3,7 +3,7 @@ import { getCollection } from 'astro:content';
 import BaseHead from '../../components/BaseHead.astro';
 import Footer from '../../components/Footer.astro';
 import Header from '../../components/Header.astro';
-import { groupBySection, sectionOrder } from '../../lib/doc-categories';
+import { groupBySection, sectionDescriptions } from '../../lib/doc-categories';
 
 const docs = await getCollection('dotfiles');
 const sidebar = groupBySection(docs.map((d) => ({ slug: d.id })));
@@ -13,7 +13,7 @@ const totalDocs = docs.length;
 <!doctype html>
 <html lang="en">
   <head>
-    <BaseHead title="Dotfiles | alienzj" description="Fully hermetic NixOS dotfiles flake — 9 hosts, modular architecture, security hardening, impermanent root." />
+    <BaseHead title="Dotfiles | alienzj" description="HeyOS — a fully hermetic NixOS + nix-darwin flake for 12 declarative hosts, modular architecture, security hardening, and impermanent root." />
     <style>
       /* ── Hero ─────────────────────────────────────────────────── */
       .hero {
@@ -24,7 +24,7 @@ const totalDocs = docs.length;
       }
       .hero h1 {
         font-size: 3.25rem;
-        font-weight: 800;
+        font-weight: 600;
         letter-spacing: -0.05em;
         margin-bottom: var(--space-4);
         line-height: 1.1;
@@ -124,6 +124,13 @@ const totalDocs = docs.length;
         font-family: var(--font-mono);
         color: var(--text-muted);
       }
+      .section-description {
+        margin: calc(var(--space-3) * -1) 0 var(--space-6);
+        max-width: 640px;
+        font-size: 0.9375rem;
+        line-height: 1.6;
+        color: var(--text-secondary);
+      }
 
       /* ── Cards Grid ───────────────────────────────────────────── */
       .cards {
@@ -169,18 +176,22 @@ const totalDocs = docs.length;
   </head>
   <body>
     <Header />
-    <main>
+    <main class="wide-main">
       <!-- Hero -->
       <div class="hero">
-        <h1 class="text-gradient">NixOS Dotfiles</h1>
+        <h1 class="text-gradient">HeyOS</h1>
         <p>
-          A fully hermetic, modular NixOS flake composing <strong>9 hosts</strong>
-          across workstations, servers, SBCs, and VPS. Zero impure dependencies.
-          Built on a custom Janet CLI (<code>hey</code>) for declarative ops.
+          A fully hermetic NixOS + nix-darwin flake composing
+          <strong>12 declarative hosts</strong> across workstations, servers,
+          an ARM SBC, VPS nodes, and macOS. Zero impure dependencies. Built on
+          a custom Janet CLI (<code>hey</code>) for declarative ops.
         </p>
         <div class="hero-links">
-          <a href="/dotfiles/README/" class="hero-link primary">Overview &rarr;</a>
-          <a href="/dotfiles/CLAUDE/" class="hero-link secondary">Agent Guide</a>
+          <a href="/dotfiles/readme/" class="hero-link primary">Read the overview &rarr;</a>
+          <a href="/dotfiles/agents/" class="hero-link secondary">Agent Guide</a>
+          <a href="https://github.com/alienzj/dotfiles/releases/tag/v7.0.0" class="hero-link secondary" target="_blank" rel="noopener">
+            v7.0.0 release
+          </a>
           <a href="https://github.com/alienzj/dotfiles" class="hero-link secondary" target="_blank" rel="noopener">
             GitHub
           </a>
@@ -190,7 +201,7 @@ const totalDocs = docs.length;
       <!-- Stats -->
       <div class="stats">
         <div class="stat">
-          <div class="stat-number">9</div>
+          <div class="stat-number">12</div>
           <div class="stat-label">Hosts</div>
         </div>
         <div class="stat">
@@ -198,7 +209,7 @@ const totalDocs = docs.length;
           <div class="stat-label">Docs</div>
         </div>
         <div class="stat">
-          <div class="stat-number">16</div>
+          <div class="stat-number">17</div>
           <div class="stat-label">CLI Commands</div>
         </div>
         <div class="stat">
@@ -215,11 +226,16 @@ const totalDocs = docs.length;
               <h2>{group.section}</h2>
               <span class="count">{group.items.length} doc{group.items.length !== 1 ? 's' : ''}</span>
             </div>
+            {sectionDescriptions[group.section] && (
+              <p class="section-description">{sectionDescriptions[group.section]}</p>
+            )}
             <div class="cards">
               {group.items.map((item) => (
                 <a href={`/dotfiles/${item.slug}/`} class="card">
                   <div class="card-title">{item.title}</div>
-                  <div class="card-slug">docs/{item.slug}.md</div>
+                  <div class="card-slug">
+                    {item.slug.startsWith('docs/') ? `${item.slug}.md` : `${item.slug.toUpperCase()}.md`}
+                  </div>
                 </a>
               ))}
             </div>
