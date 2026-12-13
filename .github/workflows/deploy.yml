@@ -17,7 +17,20 @@ jobs:
       - name: Checkout your repository using git
         uses: actions/checkout@v4
         with:
-          submodules: 'recursive'
+          submodules: false
+
+      - name: Checkout private dotfiles docs submodule
+        env:
+          DOTFILES_TOKEN: ${{ secrets.DOTFILES_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DOTFILES_TOKEN:-}" ]; then
+            echo "::error title=Missing DOTFILES_TOKEN::Add a read-only fine-grained PAT for alienzj/dotfiles as the repository secret DOTFILES_TOKEN."
+            exit 1
+          fi
+          git config --global url."https://x-access-token:${DOTFILES_TOKEN}@github.com/".insteadOf "https://github.com/"
+          git submodule update --init --recursive
+
       - name: Install, build, and upload your site
         uses: withastro/action@v3
         with:

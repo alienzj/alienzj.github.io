@@ -40,6 +40,13 @@ The `src/content/` directory contains "collections" of related Markdown and MDX 
 
 Any static assets, like images, can be placed in the `public/` directory.
 
+## Deployment
+
+Pushes to `main` deploy to GitHub Pages. The `src/content/dotfiles` submodule
+is a private repository, so the workflow expects a repository secret named
+`DOTFILES_TOKEN`: a fine-grained personal access token with **Contents:
+Read-only** access to `alienzj/dotfiles`. Without it, the checkout step fails.
+
 ## 🧞 Commands
 
 All commands are run from the root of the project, from a terminal:
