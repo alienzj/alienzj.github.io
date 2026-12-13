@@ -1,0 +1,477 @@
+---
+title: 'When the Boot Menu Goes Blank: Recovering an Arch Linux Boot Chain'
+description: 'A live-USB postmortem: an interrupted pacman transaction let mkinitcpio 42 delete the kernel and initramfs, systemd-boot silently hid the entry, and the LUKS/Btrfs data was never at risk.'
+pubDate: 'Dec 13 2026'
+tags: ['Arch Linux', 'Boot', 'systemd-boot', 'LUKS', 'Secure Boot', 'mkinitcpio', 'Debugging']
+---
+
+> *The firmware boot menu showed only the NVMe disk. systemd-boot showed only “Reboot Into Firmware Interface.” The disk was healthy; the kernel and initramfs were gone.*
+
+---
+
+## The symptom
+
+The machine is a rolling Arch workstation: UEFI Secure Boot, systemd-boot, a LUKS2-encrypted Btrfs root, and a FIDO2/passphrase unlock. After a routine `pacman -Syu`, it rebooted into a menu with no Linux entry.
+
+Two menus looked empty for different reasons:
+
+- **The firmware menu** had no `Linux Boot Manager` entry, only the generic NVMe disk entry.
+- **The systemd-boot menu** appeared, but it contained only “Reboot Into Firmware Interface.” The Arch Linux entry was not listed.
+
+The important instinct is to stop before reinstalling anything. A blank boot menu is usually a **chain-of-contracts** failure, not a dead disk. The data may be completely intact.
+
+## The boot chain has three layers
+
+It helps to separate the layers that all have to line up:
+
+1. **Firmware NVRAM**: an `efibootmgr` entry such as `Boot0001` points at an EFI executable on a specific ESP partition.
+2. **The ESP**: the EFI system partition holds systemd-boot, the loader entry (`arch.conf`), and the kernel/initramfs files that the entry names.
+3. **The root filesystem**: the kernel unlocks LUKS, mounts Btrfs, and starts `systemd`, `greetd`, and the desktop session.
+
+<figure>
+<svg width="100%" viewBox="0 0 760 380" xmlns="http://www.w3.org/2000/svg" style="max-width:760px;display:block;margin:1.5em auto;" role="img" aria-labelledby="fig-boot-chain-title fig-boot-chain-desc">
+  <title id="fig-boot-chain-title">The Arch Linux boot chain: firmware NVRAM, ESP, and root filesystem</title>
+  <desc id="fig-boot-chain-desc">Three columns. Firmware NVRAM points to systemd-boot on the ESP. The ESP loader entry points to a kernel and initramfs. The kernel unlocks LUKS and mounts the Btrfs root.</desc>
+  <rect width="760" height="380" fill="#fafaf9" rx="12"/>
+  <text x="380" y="32" text-anchor="middle" font-family="monospace,sans-serif" font-size="14" font-weight="600" fill="#2c2c2a">The boot chain has three independent layers</text>
+
+  <rect x="20" y="58" width="210" height="238" rx="10" fill="#e6f1fb" stroke="#185fa5" stroke-width="1"/>
+  <text x="125" y="82" text-anchor="middle" font-family="monospace,sans-serif" font-size="12" font-weight="700" fill="#0c447c">1. FIRMWARE NVRAM</text>
+  <text x="36" y="110" font-family="monospace,sans-serif" font-size="11" fill="#0c447c">BootOrder</text>
+  <text x="36" y="130" font-family="monospace,sans-serif" font-size="10" fill="#185fa5">0001 first</text>
+  <text x="36" y="156" font-family="monospace,sans-serif" font-size="11" fill="#0c447c">Boot0001</text>
+  <text x="36" y="176" font-family="monospace,sans-serif" font-size="10" fill="#185fa5">Linux Boot Manager</text>
+  <text x="36" y="196" font-family="monospace,sans-serif" font-size="10" fill="#185fa5">\EFI\systemd</text>
+  <text x="36" y="212" font-family="monospace,sans-serif" font-size="10" fill="#185fa5">systemd-bootx64.efi</text>
+  <text x="36" y="246" font-family="monospace,sans-serif" font-size="10" font-weight="700" fill="#c0392b">missing in this incident</text>
+  <text x="36" y="270" font-family="monospace,sans-serif" font-size="10" fill="#5f5e5a">generic UEFI OS fallback</text>
+  <text x="36" y="284" font-family="monospace,sans-serif" font-size="10" fill="#5f5e5a">still booted systemd-boot</text>
+
+  <line x1="230" y1="170" x2="270" y2="170" stroke="#888780" stroke-width="1.5"/>
+  <polygon points="270,170 262,165 262,175" fill="#888780"/>
+
+  <rect x="275" y="58" width="210" height="238" rx="10" fill="#fff4e5" stroke="#b26a00" stroke-width="1"/>
+  <text x="380" y="82" text-anchor="middle" font-family="monospace,sans-serif" font-size="12" font-weight="700" fill="#854f0b">2. ESP (FAT32)</text>
+  <text x="291" y="110" font-family="monospace,sans-serif" font-size="10" fill="#854f0b">systemd-bootx64.efi</text>
+  <text x="291" y="126" font-family="monospace,sans-serif" font-size="10" fill="#b26a00">(Secure Boot signed)</text>
+  <text x="291" y="152" font-family="monospace,sans-serif" font-size="10" fill="#854f0b">loader/entries/arch.conf</text>
+  <text x="291" y="178" font-family="monospace,sans-serif" font-size="10" fill="#854f0b">vmlinuz-linux</text>
+  <text x="291" y="194" font-family="monospace,sans-serif" font-size="10" fill="#854f0b">initramfs-linux.img</text>
+  <text x="291" y="220" font-family="monospace,sans-serif" font-size="10" font-weight="700" fill="#c0392b">payload missing</text>
+  <text x="291" y="244" font-family="monospace,sans-serif" font-size="10" fill="#5f5e5a">amd-ucode.img survived</text>
+  <text x="291" y="270" font-family="monospace,sans-serif" font-size="10" fill="#5f5e5a">arch.conf still existed,</text>
+  <text x="291" y="284" font-family="monospace,sans-serif" font-size="10" fill="#5f5e5a">but its linux file did not</text>
+
+  <line x1="485" y1="170" x2="525" y2="170" stroke="#888780" stroke-width="1.5"/>
+  <polygon points="525,170 517,165 517,175" fill="#888780"/>
+
+  <rect x="530" y="58" width="210" height="238" rx="10" fill="#e1f5ee" stroke="#0f6e56" stroke-width="1"/>
+  <text x="635" y="82" text-anchor="middle" font-family="monospace,sans-serif" font-size="12" font-weight="700" fill="#085041">3. ROOT</text>
+  <text x="546" y="110" font-family="monospace,sans-serif" font-size="10" fill="#085041">cryptroot (LUKS2)</text>
+  <text x="546" y="126" font-family="monospace,sans-serif" font-size="10" fill="#0f6e56">FIDO2 / passphrase</text>
+  <text x="546" y="152" font-family="monospace,sans-serif" font-size="10" fill="#085041">Btrfs @root</text>
+  <text x="546" y="178" font-family="monospace,sans-serif" font-size="10" fill="#085041">systemd</text>
+  <text x="546" y="194" font-family="monospace,sans-serif" font-size="10" fill="#085041">greetd / Niri</text>
+  <text x="546" y="226" font-family="monospace,sans-serif" font-size="10" font-weight="700" fill="#0f6e56">data intact</text>
+
+  <rect x="20" y="314" width="720" height="46" rx="8" fill="#fdecea" stroke="#c0392b" stroke-width="1"/>
+  <text x="36" y="334" font-family="monospace,sans-serif" font-size="11" fill="#7a1f1a">What failed: the NVRAM entry and the kernel/initramfs payload.</text>
+  <text x="36" y="350" font-family="monospace,sans-serif" font-size="11" fill="#7a1f1a">The ESP, systemd-boot, arch.conf, and all Btrfs data were intact.</text>
+</svg>
+<figcaption><em>Figure 1.</em> The three layers are independent. In this incident layer 1 (the Linux Boot Manager NVRAM entry) was missing and layer 2 kept systemd-boot and <code>arch.conf</code> but had lost the files the entry named. The encrypted root was untouched.</figcaption>
+</figure>
+
+## What the live USB showed
+
+I booted an Arch ISO from Ventoy, connected over SSH to the live environment, and worked inside tmux so every command was visible. The first job was to identify the disks without trusting old notes.
+
+| Disk | Role | Notes |
+| --- | --- | --- |
+| `/dev/nvme1n1` | **Arch Linux** | `p1` = ESP (`LABEL=BOOT`), `p2` = LUKS2 → Btrfs |
+| `/dev/nvme0n1` | old NixOS install | leave it alone |
+| `/dev/sda` | Ventoy live USB | boot device |
+
+The install notes and the installer in the repository had assumed `/dev/nvme0n1`; the actual Arch disk was `/dev/nvme1n1`. That one detail is a good reminder to verify `lsblk -f` and `blkid` before running anything destructive.
+
+```bash
+lsblk -f
+blkid
+
+cryptsetup open /dev/nvme1n1p2 cryptroot
+mount -o subvol=@root /dev/mapper/cryptroot /mnt/rosroot
+mount LABEL=BOOT /mnt/rosroot/boot
+findmnt /mnt/rosroot/boot
+```
+
+The ESP was healthy:
+
+```text
+EFI/BOOT/BOOTX64.EFI
+EFI/systemd/systemd-bootx64.efi
+amd-ucode.img
+loader/entries/arch.conf
+loader/loader.conf
+```
+
+The loader entry was also present:
+
+```text
+title Arch Linux ROS-ROLLING
+linux /vmlinuz-linux
+initrd /amd-ucode.img
+initrd /initramfs-linux.img
+options rd.luks.name=<LUKS-UUID>=cryptroot rd.luks.options=fido2-device=auto root=UUID=<BTRFS-UUID> rootflags=subvol=@root rootfstype=btrfs rw
+```
+
+But the files it named were gone:
+
+| Layer | State |
+| --- | --- |
+| Firmware NVRAM | no `Linux Boot Manager`; only a generic `UEFI OS` fallback |
+| systemd-boot | present and working |
+| `loader/entries/arch.conf` | present |
+| `/boot/vmlinuz-linux` | **missing** |
+| `/boot/initramfs-linux.img` | **missing** |
+| `/etc/mkinitcpio.d/linux.preset` | directory empty |
+| `/usr/lib/modules/7.3.8-arch1-1/modules.dep` | **missing** |
+| ESP filesystem | healthy; only the FAT dirty bit |
+| LUKS / Btrfs | intact |
+
+This is the part that makes the failure look mysterious: **systemd-boot silently hides an entry whose `linux` file does not exist.** The bootloader was doing exactly what it was told. The menu looked empty because the only entry had lost its payload.
+
+## Root cause: an interrupted pacman transaction
+
+The previous upgrade was run from a TTY with `sudo`. It was interrupted at the worst possible moment:
+
+```text
+22:20:41  running '60-mkinitcpio-remove.hook'...   # PreTransaction
+22:22:08  upgraded mkinitcpio (41-4 -> 42.2-1)
+22:22:09  upgraded linux (7.1.5.arch1-2 -> 7.3.8.arch1-1)
+22:22:26  [ALPM] transaction interrupted
+```
+
+The transaction ended when the wrapping `sudo` session closed. The package files were already installed, but the transaction never reached its PostTransaction hooks.
+
+That matters because **mkinitcpio 42 cleans up before the transaction and rebuilds after it**:
+
+<figure>
+<svg width="100%" viewBox="0 0 760 470" xmlns="http://www.w3.org/2000/svg" style="max-width:760px;display:block;margin:1.5em auto;" role="img" aria-labelledby="fig-cascade-title fig-cascade-desc">
+  <title id="fig-cascade-title">Failure cascade after an interrupted pacman transaction</title>
+  <desc id="fig-cascade-desc">A timeline: the mkinitcpio pre-transaction hook removes the preset and old images, the kernel and mkinitcpio packages are installed, the transaction is interrupted, the post-transaction hook and depmod never run, and systemd-boot hides the empty entry.</desc>
+  <rect width="760" height="470" fill="#fafaf9" rx="12"/>
+  <text x="380" y="30" text-anchor="middle" font-family="monospace,sans-serif" font-size="14" font-weight="600" fill="#2c2c2a">How an interrupted transaction emptied the boot chain</text>
+  <line x1="70" y1="58" x2="70" y2="404" stroke="#b4b2a9" stroke-width="2"/>
+
+  <circle cx="70" cy="82" r="8" fill="#b26a00"/>
+  <rect x="100" y="60" width="620" height="46" rx="7" fill="#fff4e5" stroke="#b26a00" stroke-width="1"/>
+  <text x="114" y="79" font-family="monospace,sans-serif" font-size="11" font-weight="700" fill="#854f0b">22:20:41 — PreTransaction</text>
+  <text x="114" y="95" font-family="monospace,sans-serif" font-size="10" fill="#854f0b">60-mkinitcpio-remove.hook deletes linux.preset and the old boot images.</text>
+
+  <circle cx="70" cy="142" r="8" fill="#b26a00"/>
+  <rect x="100" y="120" width="620" height="46" rx="7" fill="#fff4e5" stroke="#b26a00" stroke-width="1"/>
+  <text x="114" y="139" font-family="monospace,sans-serif" font-size="11" font-weight="700" fill="#854f0b">22:22:08–09 — packages installed</text>
+  <text x="114" y="155" font-family="monospace,sans-serif" font-size="10" fill="#854f0b">mkinitcpio 42.2-1 and linux 7.3.8 are unpacked; the transaction is still open.</text>
+
+  <circle cx="70" cy="202" r="8" fill="#c0392b"/>
+  <rect x="100" y="180" width="620" height="46" rx="7" fill="#fdecea" stroke="#c0392b" stroke-width="1"/>
+  <text x="114" y="199" font-family="monospace,sans-serif" font-size="11" font-weight="700" fill="#7a1f1a">22:22:26 — transaction interrupted</text>
+  <text x="114" y="215" font-family="monospace,sans-serif" font-size="10" fill="#7a1f1a">The sudo session closes. PostTransaction hooks never run.</text>
+
+  <circle cx="70" cy="262" r="8" fill="#c0392b"/>
+  <rect x="100" y="240" width="620" height="46" rx="7" fill="#fdecea" stroke="#c0392b" stroke-width="1"/>
+  <text x="114" y="259" font-family="monospace,sans-serif" font-size="11" font-weight="700" fill="#7a1f1a">No 90-mkinitcpio-install.hook</text>
+  <text x="114" y="275" font-family="monospace,sans-serif" font-size="10" fill="#7a1f1a">No preset, no /boot/vmlinuz-linux, no /boot/initramfs-linux.img.</text>
+
+  <circle cx="70" cy="322" r="8" fill="#c0392b"/>
+  <rect x="100" y="300" width="620" height="46" rx="7" fill="#fdecea" stroke="#c0392b" stroke-width="1"/>
+  <text x="114" y="319" font-family="monospace,sans-serif" font-size="11" font-weight="700" fill="#7a1f1a">No depmod for 7.3.8</text>
+  <text x="114" y="335" font-family="monospace,sans-serif" font-size="10" fill="#7a1f1a">modules.dep is missing; manual rebuilds fail until depmod runs.</text>
+
+  <circle cx="70" cy="382" r="8" fill="#c0392b"/>
+  <rect x="100" y="360" width="620" height="46" rx="7" fill="#fdecea" stroke="#c0392b" stroke-width="1"/>
+  <text x="114" y="379" font-family="monospace,sans-serif" font-size="11" font-weight="700" fill="#7a1f1a">Next boot</text>
+  <text x="114" y="395" font-family="monospace,sans-serif" font-size="10" fill="#7a1f1a">systemd-boot hides arch.conf because its linux file is missing; no NVRAM entry.</text>
+
+  <rect x="20" y="426" width="720" height="32" rx="7" fill="#e1f5ee" stroke="#0f6e56" stroke-width="1"/>
+  <text x="36" y="446" font-family="monospace,sans-serif" font-size="10" fill="#085041">The ESP filesystem and every byte of LUKS/Btrfs data stayed intact: this was a missing-payload problem, not a disk failure.</text>
+</svg>
+<figcaption><em>Figure 2.</em> mkinitcpio 42 removes the old preset and images in its pre-transaction hook, then rebuilds them in its post-transaction hook. An interruption between the two leaves the ESP bootable but empty of the kernel and initramfs.</figcaption>
+</figure>
+
+The details:
+
+1. The **pre-transaction** `60-mkinitcpio-remove.hook` calls `/usr/share/libalpm/scripts/mkinitcpio remove`. In mkinitcpio 42, `remove_preset()` deletes a preset that matches the shipped template and removes the images it references. `/etc/mkinitcpio.d/linux.preset` was deleted, and the old kernel/initramfs copies in `/boot` disappeared. `/boot/amd-ucode.img` survived because the `amd-ucode` package writes it itself.
+2. The **post-transaction** `90-mkinitcpio-install.hook` would have regenerated the preset and run `mkinitcpio -P`. It never ran for that transaction. A later transaction’s hook at 22:35:55 saw no preset and did nothing.
+3. `depmod` for the new kernel never ran either. Without `/usr/lib/modules/7.3.8-arch1-1/modules.dep`, even a manual rebuild fails with “Cannot acquire used modules” and a wall of missing-module errors.
+
+The result is the deceptive state: systemd-boot is fine, the loader entry is fine, the ESP is fine, and the encrypted root is fine — but there is no kernel for the entry to boot.
+
+## The repair
+
+The repair has four phases: prepare and back up, rebuild the payload, re-sign it, and recreate the firmware entry.
+
+<figure>
+<svg width="100%" viewBox="0 0 760 430" xmlns="http://www.w3.org/2000/svg" style="max-width:760px;display:block;margin:1.5em auto;" role="img" aria-labelledby="fig-recovery-title fig-recovery-desc">
+  <title id="fig-recovery-title">Live-USB recovery pipeline for the Arch boot chain</title>
+  <desc id="fig-recovery-desc">Three rows of steps: prepare and back up the ESP; enter a chroot, recreate the mkinitcpio preset, run depmod, and rebuild the initramfs; then sign, install the bootloader, create the NVRAM entry, and verify.</desc>
+  <rect width="760" height="430" fill="#fafaf9" rx="12"/>
+  <text x="380" y="30" text-anchor="middle" font-family="monospace,sans-serif" font-size="14" font-weight="600" fill="#2c2c2a">The live-USB repair pipeline</text>
+
+  <rect x="20" y="62" width="165" height="68" rx="8" fill="#e6f1fb" stroke="#185fa5" stroke-width="1"/>
+  <text x="32" y="86" font-family="monospace,sans-serif" font-size="11" font-weight="700" fill="#0c447c">1 Boot live USB</text>
+  <text x="32" y="106" font-family="monospace,sans-serif" font-size="10" fill="#185fa5">Arch ISO / Ventoy</text>
+  <text x="32" y="120" font-family="monospace,sans-serif" font-size="10" fill="#185fa5">SSH + tmux optional</text>
+
+  <rect x="205" y="62" width="165" height="68" rx="8" fill="#e6f1fb" stroke="#185fa5" stroke-width="1"/>
+  <text x="217" y="86" font-family="monospace,sans-serif" font-size="11" font-weight="700" fill="#0c447c">2 Identify disks</text>
+  <text x="217" y="106" font-family="monospace,sans-serif" font-size="10" fill="#185fa5">lsblk -f · blkid</text>
+  <text x="217" y="120" font-family="monospace,sans-serif" font-size="10" fill="#185fa5">verify ESP + UUIDs</text>
+
+  <rect x="390" y="62" width="165" height="68" rx="8" fill="#e6f1fb" stroke="#185fa5" stroke-width="1"/>
+  <text x="402" y="86" font-family="monospace,sans-serif" font-size="11" font-weight="700" fill="#0c447c">3 Unlock + mount</text>
+  <text x="402" y="106" font-family="monospace,sans-serif" font-size="10" fill="#185fa5">LUKS2 · Btrfs · ESP</text>
+  <text x="402" y="120" font-family="monospace,sans-serif" font-size="10" fill="#185fa5">@root + LABEL=BOOT</text>
+
+  <rect x="575" y="62" width="165" height="68" rx="8" fill="#e6f1fb" stroke="#185fa5" stroke-width="1"/>
+  <text x="587" y="86" font-family="monospace,sans-serif" font-size="11" font-weight="700" fill="#0c447c">4 Back up ESP</text>
+  <text x="587" y="106" font-family="monospace,sans-serif" font-size="10" fill="#185fa5">cp -a boot/ ...</text>
+  <text x="587" y="120" font-family="monospace,sans-serif" font-size="10" fill="#185fa5">before touching it</text>
+
+  <line x1="185" y1="96" x2="200" y2="96" stroke="#888780" stroke-width="1.5"/>
+  <polygon points="200,96 192,91 192,101" fill="#888780"/>
+  <line x1="370" y1="96" x2="385" y2="96" stroke="#888780" stroke-width="1.5"/>
+  <polygon points="385,96 377,91 377,101" fill="#888780"/>
+  <line x1="555" y1="96" x2="570" y2="96" stroke="#888780" stroke-width="1.5"/>
+  <polygon points="570,96 562,91 562,101" fill="#888780"/>
+
+  <line x1="657" y1="130" x2="657" y2="184" stroke="#888780" stroke-width="1.5"/>
+  <polygon points="657,184 652,176 662,176" fill="#888780"/>
+
+  <rect x="575" y="190" width="165" height="68" rx="8" fill="#fff4e5" stroke="#b26a00" stroke-width="1"/>
+  <text x="587" y="214" font-family="monospace,sans-serif" font-size="11" font-weight="700" fill="#854f0b">8 mkinitcpio -P</text>
+  <text x="587" y="234" font-family="monospace,sans-serif" font-size="10" fill="#854f0b">kernel + initramfs</text>
+  <text x="587" y="248" font-family="monospace,sans-serif" font-size="10" fill="#854f0b">all hooks run</text>
+
+  <rect x="390" y="190" width="165" height="68" rx="8" fill="#fff4e5" stroke="#b26a00" stroke-width="1"/>
+  <text x="402" y="214" font-family="monospace,sans-serif" font-size="11" font-weight="700" fill="#854f0b">7 depmod</text>
+  <text x="402" y="234" font-family="monospace,sans-serif" font-size="10" fill="#854f0b">modules.dep for the</text>
+  <text x="402" y="248" font-family="monospace,sans-serif" font-size="10" fill="#854f0b">new kernel</text>
+
+  <rect x="205" y="190" width="165" height="68" rx="8" fill="#fff4e5" stroke="#b26a00" stroke-width="1"/>
+  <text x="217" y="214" font-family="monospace,sans-serif" font-size="11" font-weight="700" fill="#854f0b">6 Recreate preset</text>
+  <text x="217" y="234" font-family="monospace,sans-serif" font-size="10" fill="#854f0b">mkinitcpio install</text>
+  <text x="217" y="248" font-family="monospace,sans-serif" font-size="10" fill="#854f0b">+ copy vmlinuz</text>
+
+  <rect x="20" y="190" width="165" height="68" rx="8" fill="#fff4e5" stroke="#b26a00" stroke-width="1"/>
+  <text x="32" y="214" font-family="monospace,sans-serif" font-size="11" font-weight="700" fill="#854f0b">5 chroot</text>
+  <text x="32" y="234" font-family="monospace,sans-serif" font-size="10" fill="#854f0b">arch-chroot</text>
+  <text x="32" y="248" font-family="monospace,sans-serif" font-size="10" fill="#854f0b">/mnt/rosroot</text>
+
+  <line x1="575" y1="224" x2="560" y2="224" stroke="#888780" stroke-width="1.5"/>
+  <polygon points="560,224 568,219 568,229" fill="#888780"/>
+  <line x1="390" y1="224" x2="375" y2="224" stroke="#888780" stroke-width="1.5"/>
+  <polygon points="375,224 383,219 383,229" fill="#888780"/>
+  <line x1="205" y1="224" x2="190" y2="224" stroke="#888780" stroke-width="1.5"/>
+  <polygon points="190,224 198,219 198,229" fill="#888780"/>
+
+  <line x1="102" y1="258" x2="102" y2="312" stroke="#888780" stroke-width="1.5"/>
+  <polygon points="102,312 97,304 107,304" fill="#888780"/>
+
+  <rect x="20" y="318" width="165" height="68" rx="8" fill="#e1f5ee" stroke="#0f6e56" stroke-width="1"/>
+  <text x="32" y="342" font-family="monospace,sans-serif" font-size="11" font-weight="700" fill="#085041">9 sbctl sign</text>
+  <text x="32" y="362" font-family="monospace,sans-serif" font-size="10" fill="#0f6e56">bootloader + kernel</text>
+  <text x="32" y="376" font-family="monospace,sans-serif" font-size="10" fill="#0f6e56">Secure Boot</text>
+
+  <rect x="205" y="318" width="165" height="68" rx="8" fill="#e1f5ee" stroke="#0f6e56" stroke-width="1"/>
+  <text x="217" y="342" font-family="monospace,sans-serif" font-size="11" font-weight="700" fill="#085041">10 bootctl install</text>
+  <text x="217" y="362" font-family="monospace,sans-serif" font-size="10" fill="#0f6e56">ESP + fallback</text>
+  <text x="217" y="376" font-family="monospace,sans-serif" font-size="10" fill="#0f6e56">chroot skips NVRAM</text>
+
+  <rect x="390" y="318" width="165" height="68" rx="8" fill="#e1f5ee" stroke="#0f6e56" stroke-width="1"/>
+  <text x="402" y="342" font-family="monospace,sans-serif" font-size="11" font-weight="700" fill="#085041">11 efibootmgr</text>
+  <text x="402" y="362" font-family="monospace,sans-serif" font-size="10" fill="#0f6e56">Linux Boot Manager</text>
+  <text x="402" y="376" font-family="monospace,sans-serif" font-size="10" fill="#0f6e56">part 1, not 4</text>
+
+  <rect x="575" y="318" width="165" height="68" rx="8" fill="#d7f0e4" stroke="#0f6e56" stroke-width="1.5"/>
+  <text x="587" y="342" font-family="monospace,sans-serif" font-size="11" font-weight="700" fill="#085041">12 Verify + reboot</text>
+  <text x="587" y="362" font-family="monospace,sans-serif" font-size="10" fill="#0f6e56">bootctl · sbctl</text>
+  <text x="587" y="376" font-family="monospace,sans-serif" font-size="10" fill="#0f6e56">efibootmgr -v</text>
+
+  <line x1="185" y1="352" x2="200" y2="352" stroke="#888780" stroke-width="1.5"/>
+  <polygon points="200,352 192,347 192,357" fill="#888780"/>
+  <line x1="370" y1="352" x2="385" y2="352" stroke="#888780" stroke-width="1.5"/>
+  <polygon points="385,352 377,347 377,357" fill="#888780"/>
+  <line x1="555" y1="352" x2="570" y2="352" stroke="#888780" stroke-width="1.5"/>
+  <polygon points="570,352 562,347 562,357" fill="#888780"/>
+
+  <text x="20" y="414" font-family="monospace,sans-serif" font-size="10" fill="#5f5e5a">Never trust copied disk names; verify the ESP partition and LUKS/Btrfs UUIDs first.</text>
+</svg>
+<figcaption><em>Figure 3.</em> The recovery pipeline. The first four steps protect the ESP and pin down the real disks; the middle steps rebuild the missing payload; the last steps make the repair persistent across Secure Boot and firmware.</figcaption>
+</figure>
+
+### 1. Back up the ESP first
+
+```bash
+mount -o subvol=@root /dev/mapper/cryptroot /mnt/rosroot
+mount LABEL=BOOT /mnt/rosroot/boot
+findmnt /mnt/rosroot/boot          # must be the Arch ESP
+
+cp -a /mnt/rosroot/boot/. /mnt/rosroot/root/pre-boot-fix-$(date +%Y%m%d-%H%M%S)/
+```
+
+The ESP was only using a few hundred KiB, so the backup was cheap. The backup is also useful evidence if a later command makes things worse.
+
+### 2. Recreate the preset and kernel the way the package would
+
+Inside the chroot:
+
+```bash
+arch-chroot /mnt/rosroot
+
+cd /
+printf 'mkinitcpio\nusr/lib/modules/7.3.8-arch1-1/vmlinuz\n' \
+  | /usr/share/libalpm/scripts/mkinitcpio install
+```
+
+That two-line input is the same data the ALPM hook passes to the mkinitcpio script. It recreates `/etc/mkinitcpio.d/linux.preset` and copies the installed kernel to `/boot/vmlinuz-linux`.
+
+If you need to do it manually instead, the current `dotfiles_dev` docs use the shipped preset template:
+
+```bash
+sed 's|%PKGBASE%|linux|g' /usr/share/mkinitcpio/hook.preset \
+  > /etc/mkinitcpio.d/linux.preset
+```
+
+The important part is that both the preset and the kernel copy exist before the first build.
+
+### 3. Regenerate module metadata, then build
+
+The interrupted transaction skipped `depmod`, so fix that before asking mkinitcpio to assemble the image:
+
+```bash
+depmod 7.3.8-arch1-1
+mkinitcpio -P
+```
+
+The final output should end with:
+
+```text
+==> Initcpio image generation successful
+```
+
+All hooks should run without missing-module errors. The mkinitcpio `sbctl` post hook signs `/boot/vmlinuz-linux` on the way out.
+
+### 4. Reinstall and sign systemd-boot
+
+```bash
+bootctl install
+sbctl sign -s /boot/EFI/systemd/systemd-bootx64.efi
+sbctl sign -s /boot/EFI/BOOT/BOOTX64.EFI
+sbctl sign -s /boot/vmlinuz-linux
+```
+
+`bootctl install` refreshes the systemd-boot binaries and the fallback copy. Because Secure Boot was enabled, both bootloader copies and the kernel must be signed.
+
+A chroot detail: `bootctl install` inside `arch-chroot` cannot write the firmware NVRAM variables. It updates the ESP but skips creating `Boot####`. That is why the firmware entry had to be recreated separately.
+
+### 5. Recreate the firmware entry from the live environment
+
+The installed system did not have `efibootmgr`, so run this outside the chroot, from the live environment:
+
+```bash
+efibootmgr --create --disk /dev/nvme1n1 --part 1 \
+  --label "Linux Boot Manager" \
+  --loader '\EFI\systemd\systemd-bootx64.efi'
+```
+
+Two details are easy to get wrong:
+
+- The ESP is partition **1**, not partition 4, and the disk is the Arch disk (`nvme1n1` here), not the old NixOS disk.
+- `efibootmgr` 18 on this machine had a bug where `-b XXXX -L "new label"` silently did nothing, and `-I` was rejected even though it appeared in the help. If renaming an entry is necessary, delete and recreate it, then verify with `efibootmgr -v`.
+
+The successful output included:
+
+```text
+Boot0001* Linux Boot Manager
+  HD(1,GPT,<PARTITION-GUID>)/\EFI\systemd\systemd-bootx64.efi
+```
+
+### 6. Verify before rebooting
+
+```bash
+ls -l /boot/vmlinuz-linux /boot/initramfs-linux.img /boot/amd-ucode.img
+bootctl list
+sbctl verify
+efibootmgr -v
+lsinitcpio /boot/initramfs-linux.img | grep -E 'systemd-cryptsetup|fido2|btrfs'
+```
+
+In this repair:
+
+- `bootctl list` showed `Arch Linux ROS-ROLLING` from `arch.conf`.
+- `sbctl verify` reported `BOOTX64.EFI`, `systemd-bootx64.efi`, and `vmlinuz-linux` as signed.
+- The initramfs contained `systemd-cryptsetup`, `libcryptsetup-token-systemd-fido2.so`, `libfido2.so`, and the filesystem modules.
+- `Linux Boot Manager` was first in `BootOrder`.
+
+Then the machine could boot the existing entry, unlock LUKS with the YubiKey or passphrase, and reach the desktop.
+
+## Postscript: the boot menu was not the last failure
+
+The repaired boot chain reached `graphical.target`, but `greetd` then failed with:
+
+```text
+greetd: authentication error: pam_setcred: PERM_DENIED
+greetd: unable to start greeter: session start failed
+```
+
+That was a second, unrelated trap. `/etc/pam.d/system-auth` had been hand-edited to insert a `pam_u2f` line before `pam_unix`. The stock `pambase` stack uses position-sensitive `success=` jumps; inserting a line shifts them. `greetd`’s autologin initial session calls `pam_setcred` without `pam_authenticate`, so the misaligned stack returns `PERM_DENIED` and the greeter never starts.
+
+The fix is to restore the package’s stock stack, not to renumber the hand edit:
+
+```bash
+cp -a /etc/pam.d/system-auth /root/system-auth.pamu2f.bak
+install -m644 /etc/pam.d/system-auth.pacnew /etc/pam.d/system-auth
+systemctl reset-failed greetd
+systemctl restart greetd
+```
+
+If you want YubiKey authentication, add it **per service**, outside the global stack:
+
+```pam
+# /etc/pam.d/sudo — before the system-auth include
+auth       sufficient   pam_u2f.so cue
+auth       include      system-auth
+```
+
+The same pattern belongs in `login` and the lock-screen service. Never insert `pam_u2f` into `system-auth` without understanding the `success=` jump offsets.
+
+## The checklist I now use
+
+After every kernel, mkinitcpio, or systemd upgrade:
+
+```bash
+ls -l /boot/vmlinuz-linux /boot/initramfs-linux.img
+bootctl list
+sbctl verify
+```
+
+If `pacman.log` says `transaction interrupted`, treat the boot chain as suspect immediately:
+
+```bash
+sudo pacman -Syu          # finish the transaction first
+sudo depmod <kernel-version>
+sudo mkinitcpio -P
+ls -l /boot/vmlinuz-linux /boot/initramfs-linux.img
+```
+
+And keep these safeguards:
+
+- Run upgrades inside tmux or screen; never Ctrl-C a transaction or close its terminal. Wait for `[ALPM] transaction completed`.
+- Install `linux-lts` and create a second systemd-boot entry. A second kernel is cheap insurance against a broken rolling kernel.
+- Keep `efibootmgr` installed and keep an Arch rescue USB nearby.
+- Back up the ESP before any repair: `cp -a /boot/. /root/boot-backup/`.
+- Verify disk identity with `lsblk -f` and `blkid`; do not copy old `nvme0n1` or UUID examples from documentation.
+- After `bootctl install`, re-sign both systemd-boot copies and verify the kernel signature.
+- Add YubiKey PAM rules per service; leave `system-auth` to `pambase`.
+
+The disk was never the problem. The boot chain is a set of independent contracts — firmware to ESP, loader entry to payload, kernel to root — and checking them one layer at a time turns a seemingly dead machine back into a recoverable one.
