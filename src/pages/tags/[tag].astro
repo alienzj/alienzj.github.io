@@ -1,0 +1,134 @@
+---
+import { getCollection } from 'astro:content';
+import BaseHead from '../../components/BaseHead.astro';
+import Footer from '../../components/Footer.astro';
+import FormattedDate from '../../components/FormattedDate.astro';
+import Header from '../../components/Header.astro';
+import { SITE_TITLE } from '../../consts';
+import { tagSlug } from '../../lib/tags';
+
+export async function getStaticPaths() {
+  const posts = await getCollection('blog');
+  const groups = new Map<string, { tag: string; posts: typeof posts }>();
+
+  for (const post of posts) {
+    for (const tag of post.data.tags ?? []) {
+      const slug = tagSlug(tag);
+      if (!groups.has(slug)) groups.set(slug, { tag, posts: [] });
+      groups.get(slug)!.posts.push(post);
+    }
+  }
+
+  return [...groups.entries()].map(([slug, group]) => ({
+    params: { tag: slug },
+    props: {
+      tag: group.tag,
+      posts: group.posts.sort(
+        (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf(),
+      ),
+    },
+  }));
+}
+
+const { tag, posts } = Astro.props;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <BaseHead title={`#${tag} | ${SITE_TITLE}`} description={`Writing tagged ${tag}.`} />
+    <style>
+      .tag-header {
+        padding: var(--space-16) 0 var(--space-10);
+        border-bottom: 1px solid var(--border);
+        margin-bottom: var(--space-8);
+      }
+      .tag-header .eyebrow {
+        font-family: var(--font-mono);
+        font-size: 0.6875rem;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--accent);
+        margin-bottom: var(--space-3);
+      }
+      .tag-header h1 {
+        font-size: clamp(2.8rem, 6vw, 4.5rem);
+        margin: 0 0 var(--space-3);
+      }
+      .tag-header p {
+        color: var(--text-secondary);
+        margin: 0;
+      }
+      .tag-posts {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+      }
+      .tag-posts li {
+        padding: var(--space-5) 0;
+        border-bottom: 1px solid var(--border);
+        margin: 0;
+      }
+      .tag-posts a {
+        display: block;
+        text-decoration: none;
+        color: inherit;
+      }
+      .tag-posts .meta {
+        font-family: var(--font-mono);
+        font-size: 0.6875rem;
+        color: var(--text-muted);
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        margin-bottom: var(--space-2);
+      }
+      .tag-posts h2 {
+        font-family: var(--font-display);
+        font-size: 1.6rem;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+        border: 0;
+        padding: 0;
+        margin: 0 0 var(--space-2);
+      }
+      .tag-posts a:hover h2 {
+        color: var(--accent);
+      }
+      .tag-posts p {
+        color: var(--text-secondary);
+        margin: 0;
+      }
+      .back-link {
+        display: inline-block;
+        margin-top: var(--space-10);
+        font-family: var(--font-mono);
+        font-size: 0.6875rem;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+      }
+    </style>
+  </head>
+  <body>
+    <Header />
+    <main class="fade-in">
+      <div class="tag-header">
+        <div class="eyebrow">Tag</div>
+        <h1>#{tag}</h1>
+        <p>{posts.length} {posts.length === 1 ? 'article' : 'articles'}</p>
+      </div>
+      <ul class="tag-posts">
+        {posts.map((post) => (
+          <li>
+            <a href={`/blog/${post.id}/`}>
+              <div class="meta"><FormattedDate date={post.data.pubDate} /></div>
+              <h2>{post.data.title}</h2>
+              <p>{post.data.description}</p>
+            </a>
+          </li>
+        ))}
+      </ul>
+      <a href="/blog" class="back-link">← Back to archive</a>
+    </main>
+    <Footer />
+  </body>
+</html>

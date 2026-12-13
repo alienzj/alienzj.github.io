@@ -1,0 +1,364 @@
+---
+title: 'Atomic by Construction: What a Broken Arch Boot Taught Me About NixOS'
+description: 'An interrupted Arch upgrade deleted a kernel and hid the boot entry. NixOS would have kept the previous generation. A practical look at atomic system upgrades, how Nix implements them, where the idea came from, and how the same pattern makes bioinformatics more reproducible.'
+pubDate: 'Dec 14 2026'
+tags: ['NixOS', 'Arch Linux', 'Atomicity', 'Reproducibility', 'Bioinformatics', 'Systems']
+---
+
+> A boot menu that loses its kernel is not a disk failure. It is a state-transition failure. Arch showed me what happens when a transaction is interrupted; NixOS showed me what changes when the new system is built beside the old one and activated by a pointer.
+
+---
+
+## The night the kernel disappeared
+
+A few nights ago I interrupted a `pacman -Syu` on my Arch workstation. The package files were already unpacked. The transaction had not reached its post-transaction hooks. On the next boot, systemd-boot displayed a menu with exactly one option: **Reboot Into Firmware Interface**.
+
+The disk was healthy. LUKS opened. Btrfs was intact. The ESP was intact. The loader entry still existed. What was missing was the payload the entry named: `/boot/vmlinuz-linux` and `/boot/initramfs-linux.img`. The full recovery is in [the previous post](/blog/arch-linux-vanished-boot-entry/). The short version is that `mkinitcpio` 42 removes the old preset and images in a pre-transaction hook, then rebuilds them in a post-transaction hook. An interruption between the two leaves a bootloader pointing at nothing.
+
+That incident is a good story about recovery. It is a better story about **atomicity**.
+
+## Two ways to change a system
+
+Most Linux upgrades mutate the running system in place. The package manager writes new files over old ones, runs hooks, updates a package database, and regenerates boot artifacts. The transaction is designed to be all-or-nothing, but the filesystem, the hooks, and the boot chain are separate mechanisms. If the process stops between them, the system can be left in a state that was never designed to boot.
+
+NixOS uses a different shape. It builds a complete new system in the Nix store, leaves the old one untouched, and then switches a pointer. There is no moment when `/usr` contains half of version A and half of version B. The old generation remains available at boot. Rollback is selecting the old pointer.
+
+<figure>
+<svg width="100%" viewBox="0 0 760 430" xmlns="http://www.w3.org/2000/svg" style="max-width:100%;display:block;margin:1.5em auto;" role="img" aria-labelledby="fig-mutable-atomic-title fig-mutable-atomic-desc">
+  <title id="fig-mutable-atomic-title">In-place upgrade versus generation-based upgrade</title>
+  <desc id="fig-mutable-atomic-desc">Top lane: an Arch pacman transaction removes boot artifacts, installs packages, is interrupted, and never runs the post-transaction hook, leaving a half-applied boot chain. Bottom lane: NixOS builds a new store path while the old system remains untouched, then atomically switches a profile symlink so the machine boots either the old or the new generation.</desc>
+  <rect width="760" height="430" fill="#f7f3e9" rx="12"/>
+  <text x="380" y="30" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="14" font-weight="700" fill="#1a1d18">Two ways to change a running system</text>
+
+  <rect x="20" y="52" width="720" height="164" rx="9" fill="#fbf0ec" stroke="#a8452f" stroke-width="1"/>
+  <text x="38" y="76" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="11" font-weight="700" fill="#7b3022">MUTATE IN PLACE · ARCH / PACMAN</text>
+
+  <rect x="38" y="92" width="142" height="54" rx="6" fill="#f6ddd6" stroke="#a8452f"/>
+  <text x="50" y="111" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.5" font-weight="700" fill="#7b3022">1 · pre-hook</text>
+  <text x="50" y="127" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="8.5" fill="#7b3022">remove preset</text>
+  <text x="50" y="139" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="8.5" fill="#7b3022">remove kernel/initrd</text>
+
+  <line x1="180" y1="119" x2="202" y2="119" stroke="#a8452f" stroke-width="1.4"/>
+  <polygon points="202,119 194,114 194,124" fill="#a8452f"/>
+
+  <rect x="208" y="92" width="142" height="54" rx="6" fill="#f6ddd6" stroke="#a8452f"/>
+  <text x="220" y="111" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.5" font-weight="700" fill="#7b3022">2 · install files</text>
+  <text x="220" y="127" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="8.5" fill="#7b3022">new kernel + mkinitcpio</text>
+  <text x="220" y="139" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="8.5" fill="#7b3022">old boot files already gone</text>
+
+  <line x1="350" y1="119" x2="372" y2="119" stroke="#a8452f" stroke-width="1.4"/>
+  <polygon points="372,119 364,114 364,124" fill="#a8452f"/>
+
+  <rect x="378" y="92" width="142" height="54" rx="6" fill="#c0392b" stroke="#7b3022"/>
+  <text x="390" y="111" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.5" font-weight="700" fill="#fff8f2">3 · interrupted</text>
+  <text x="390" y="127" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="8.5" fill="#fff8f2">session closes</text>
+  <text x="390" y="139" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="8.5" fill="#fff8f2">transaction ends</text>
+
+  <line x1="520" y1="119" x2="542" y2="119" stroke="#a8452f" stroke-width="1.4"/>
+  <polygon points="542,119 534,114 534,124" fill="#a8452f"/>
+
+  <rect x="548" y="92" width="174" height="54" rx="6" fill="#f6ddd6" stroke="#a8452f" stroke-dasharray="4 3"/>
+  <text x="560" y="111" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.5" font-weight="700" fill="#7b3022">4 · post-hook never runs</text>
+  <text x="560" y="127" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="8.5" fill="#7b3022">no initramfs, no depmod</text>
+  <text x="560" y="139" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="8.5" fill="#7b3022">loader entry has no payload</text>
+
+  <text x="38" y="190" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="10" font-weight="700" fill="#a8452f">failure mode: a boot chain that is neither the old state nor the new one</text>
+
+  <rect x="20" y="232" width="720" height="164" rx="9" fill="#eaf2ec" stroke="#2f5d46" stroke-width="1"/>
+  <text x="38" y="256" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="11" font-weight="700" fill="#244c3b">BUILD BESIDE, SWITCH A POINTER · NIXOS</text>
+
+  <rect x="38" y="272" width="142" height="54" rx="6" fill="#d9eadf" stroke="#2f5d46"/>
+  <text x="50" y="291" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.5" font-weight="700" fill="#244c3b">1 · build</text>
+  <text x="50" y="307" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="8.5" fill="#244c3b">new store path</text>
+  <text x="50" y="319" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="8.5" fill="#244c3b">old system untouched</text>
+
+  <line x1="180" y1="299" x2="202" y2="299" stroke="#2f5d46" stroke-width="1.4"/>
+  <polygon points="202,299 194,294 194,304" fill="#2f5d46"/>
+
+  <rect x="208" y="272" width="142" height="54" rx="6" fill="#d9eadf" stroke="#2f5d46"/>
+  <text x="220" y="291" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.5" font-weight="700" fill="#244c3b">2 · test closure</text>
+  <text x="220" y="307" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="8.5" fill="#244c3b">boot entry + services</text>
+  <text x="220" y="319" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="8.5" fill="#244c3b">old generation still bootable</text>
+
+  <line x1="350" y1="299" x2="372" y2="299" stroke="#2f5d46" stroke-width="1.4"/>
+  <polygon points="372,299 364,294 364,304" fill="#2f5d46"/>
+
+  <rect x="378" y="272" width="142" height="54" rx="6" fill="#2f5d46" stroke="#244c3b"/>
+  <text x="390" y="291" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.5" font-weight="700" fill="#f7f3e9">3 · switch</text>
+  <text x="390" y="307" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="8.5" fill="#f7f3e9">one atomic rename</text>
+  <text x="390" y="319" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="8.5" fill="#f7f3e9">old or new, never mixed</text>
+
+  <line x1="520" y1="299" x2="542" y2="299" stroke="#2f5d46" stroke-width="1.4"/>
+  <polygon points="542,299 534,294 534,304" fill="#2f5d46"/>
+
+  <rect x="548" y="272" width="174" height="54" rx="6" fill="#d9eadf" stroke="#2f5d46"/>
+  <text x="560" y="291" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.5" font-weight="700" fill="#244c3b">4 · boot or roll back</text>
+  <text x="560" y="307" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="8.5" fill="#244c3b">generation 41 still exists</text>
+  <text x="560" y="319" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="8.5" fill="#244c3b">rollback is a pointer move</text>
+
+  <text x="38" y="370" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="10" font-weight="700" fill="#2f5d46">failure mode: the switch did not happen, so the old system still boots</text>
+</svg>
+<figcaption><em>Figure 1.</em> The difference is not a better hook. It is a different state model: mutate the only copy, or build a second copy and switch a pointer.</figcaption>
+</figure>
+
+## Atomic is a precise word
+
+“Atomic” gets used loosely. In this context it means a small set of concrete guarantees:
+
+1. **All-or-nothing activation.** The machine boots the old generation or the new one, not a mixture.
+2. **No overwritten package files.** A package path in the store is immutable. Upgrading adds a new path; it does not write into the old one.
+3. **The old generation remains.** The previous system closure stays in the store until garbage collection.
+4. **Rollback is cheap.** It is a pointer change and a reboot, not a restore from backup.
+5. **Interruption is survivable.** If the build or switch is interrupted, the old generation is still a valid fallback.
+
+It does **not** mean zero downtime, automatic database migrations, or a force field around your data. Those are separate problems. Atomicity is a property of the switch, not of every side effect your services perform.
+
+## How Nix implements it
+
+Nix starts with a deliberately boring idea: a build is a function of its inputs. The inputs include source code, dependencies, compiler flags, and environment. Hash those inputs and you get a store path such as:
+
+```text
+/nix/store/7xq...-nixos-system-lab-matrix-26.11.20261213.0
+```
+
+The path is unique to that build. Nix never writes a different build into the same path. Multiple versions coexist. A derivation describes how to produce an output from its inputs; the dependency graph of derivations gives you a **closure** — the complete set of store paths a system needs.
+
+A NixOS rebuild evaluates the configuration, builds the new closure, and only then activates it. The profile is a chain of symlinks:
+
+```text
+/nix/var/nix/profiles/system -> system-42-link
+/nix/var/nix/profiles/system-42-link -> /nix/store/...-nixos-system-lab-matrix-...
+/nix/var/nix/profiles/system-41-link -> /nix/store/...-nixos-system-lab-matrix-...
+```
+
+Switching generations replaces the `system` symlink. On Unix, replacing a symlink is an atomic operation. The bootloader gets entries for the generations, so generation 41 remains selectable even after generation 42 is active.
+
+<figure>
+<svg width="100%" viewBox="0 0 760 380" xmlns="http://www.w3.org/2000/svg" style="max-width:100%;display:block;margin:1.5em auto;" role="img" aria-labelledby="fig-generations-title fig-generations-desc">
+  <title id="fig-generations-title">NixOS generations and the profile symlink</title>
+  <desc id="fig-generations-desc">Two immutable system closures in the Nix store are referenced by generation symlinks. The system profile symlink points at the current generation. A switch atomically retargets the profile symlink; the previous generation and its boot entry remain available for rollback.</desc>
+  <rect width="760" height="380" fill="#f7f3e9" rx="12"/>
+  <text x="380" y="30" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="14" font-weight="700" fill="#1a1d18">A generation is a pointer, not a copy of the disk</text>
+
+  <rect x="28" y="66" width="200" height="86" rx="8" fill="#e9e2d2" stroke="#c7bcaa"/>
+  <text x="44" y="88" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="10" font-weight="700" fill="#444a42">SYSTEM-41-LINK</text>
+  <text x="44" y="107" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9" fill="#6f756c">→ /nix/store/...-system-41</text>
+  <text x="44" y="124" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9" fill="#6f756c">kernel + initrd + services</text>
+  <text x="44" y="141" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9" fill="#6f756c">still bootable</text>
+
+  <rect x="28" y="232" width="200" height="86" rx="8" fill="#d9eadf" stroke="#2f5d46"/>
+  <text x="44" y="254" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="10" font-weight="700" fill="#244c3b">SYSTEM-42-LINK</text>
+  <text x="44" y="273" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9" fill="#244c3b">→ /nix/store/...-system-42</text>
+  <text x="44" y="290" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9" fill="#244c3b">new kernel + initrd + services</text>
+  <text x="44" y="307" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9" fill="#244c3b">new generation</text>
+
+  <line x1="228" y1="109" x2="286" y2="109" stroke="#a8452f" stroke-width="1.4" stroke-dasharray="4 3"/>
+  <line x1="228" y1="275" x2="286" y2="275" stroke="#2f5d46" stroke-width="1.4"/>
+
+  <rect x="286" y="154" width="170" height="76" rx="8" fill="#f7f3e9" stroke="#1a1d18"/>
+  <text x="302" y="176" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="10" font-weight="700" fill="#1a1d18">SYSTEM PROFILE</text>
+  <text x="302" y="195" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9" fill="#444a42">current → system-42-link</text>
+  <text x="302" y="212" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9" fill="#6f756c">one symlink, one rename</text>
+
+  <line x1="456" y1="192" x2="520" y2="192" stroke="#2f5d46" stroke-width="1.8"/>
+  <polygon points="520,192 511,186 511,198" fill="#2f5d46"/>
+  <text x="466" y="180" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="8.5" fill="#2f5d46">atomic switch</text>
+
+  <rect x="526" y="80" width="198" height="224" rx="8" fill="#eef2ec" stroke="#2f5d46"/>
+  <text x="542" y="104" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="10" font-weight="700" fill="#244c3b">BOOT MENU</text>
+  <text x="542" y="129" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9" fill="#244c3b">● Generation 42 (new)</text>
+  <text x="542" y="149" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9" fill="#244c3b">○ Generation 41 (old)</text>
+  <text x="542" y="183" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9" fill="#6f756c">Interrupted switch?</text>
+  <text x="542" y="200" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9" fill="#6f756c">Boot the old entry.</text>
+  <text x="542" y="233" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9" font-weight="700" fill="#a8452f">rollback = pick 41</text>
+  <text x="542" y="250" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9" fill="#6f756c">no file restore required</text>
+  <text x="542" y="278" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="8.5" fill="#6f756c">GC removes 41 only when</text>
+  <text x="542" y="291" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="8.5" fill="#6f756c">no generation references it</text>
+
+  <text x="28" y="352" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.5" fill="#444a42">The store is the state; profiles and boot entries are the refs.</text>
+</svg>
+<figcaption><em>Figure 2.</em> The new closure and the old closure coexist in the store. Activating the new generation is a symlink update; the boot menu keeps both worlds selectable.</figcaption>
+</figure>
+
+The activation step still does real work: it reloads systemd, restarts changed services, and updates the bootloader. That work is not a single CPU instruction. The atomic guarantee is about the **configuration selection** and the package closure: the old generation is still there, and the new one is complete before it becomes the default. This is why `nixos-rebuild boot` is the conservative option for remote machines: build and install the boot entry, but do not activate the new userspace yet.
+
+```bash
+# Build a new generation and a boot entry, but keep running the old system.
+sudo nixos-rebuild boot
+
+# Build and activate immediately.
+sudo nixos-rebuild switch
+
+# Return to the previous generation.
+sudo nixos-rebuild switch --rollback
+```
+
+The NixOS manual describes the same property directly:
+
+> Package operations never overwrite packages in the Nix store but just add new versions in different paths. ... A `nixos-rebuild switch` is transactional: if interrupted, it will either boot in the old or the new configuration.
+
+That sentence is worth reading slowly. The system does not promise that every service restart succeeds. It promises that the **bootable system** is one generation or the other.
+
+## Where the idea comes from
+
+The model comes from Eelco Dolstra’s work on purely functional software deployment, especially the 2006 PhD thesis *The Purely Functional Software Deployment Model*. The thesis starts from a familiar list of deployment problems: components are not isolated, dependencies are hard to identify, and version or variant conflicts are endemic. Nix’s answer is to treat a component as an immutable value in a store, named by a cryptographic hash of all its build inputs, and to treat a user environment as a synthesized set of activated components.
+
+That gives atomic upgrades and rollbacks as a consequence, not as a feature bolted on afterward. If a build is a pure function of its inputs, then deploying a new build is adding a new value and changing a reference. The old value does not need to be destroyed. The reference can be moved atomically because Unix already has an atomic rename.
+
+The lineage is a useful mix of ideas:
+
+- **Functional programming**: values are immutable; composition is safer than mutation.
+- **Content/input addressing**: a name derived from all inputs makes builds reproducible and cacheable.
+- **Database transactions**: commit a complete new state, keep the old state available, and make the switch a single operation.
+- **Version control**: Git’s refs are pointers to immutable objects; changing a branch is moving a pointer, not rewriting files.
+- **Unix primitives**: `rename(2)` is atomic; a symlink swap is the deployment equivalent of a commit.
+
+Nix did not invent atomicity. It moved atomicity from a pile of package-manager hooks into the **layout of the store and the pointer to the current generation**.
+
+## What atomicity does not cover
+
+This is where the idea gets dangerous if it is oversold.
+
+A NixOS generation contains the system closure. It does not contain your PostgreSQL data, your object store, your home directory, or the state inside a running container. If a service migration is half-finished when the machine reboots, NixOS will happily boot a consistent system against inconsistent data. The system generation is atomic; the application state is not automatically part of the transaction.
+
+Three practical consequences:
+
+1. **Stateful services need their own migrations.** Use database transactions, expand-and-contract schema changes, and backups. Do not assume `nixos-rebuild rollback` rolls back the data.
+2. **Activation is not a distributed transaction.** Restarting a set of services can fail partway through. The old generation is still bootable, but the running system may be mixed until you reboot or repair it.
+3. **The bootloader and firmware are separate.** NVRAM entries, Secure Boot signatures, and disk unlock all have their own failure modes. NixOS makes the kernel/initrd side reproducible; it does not make hardware disappear.
+
+The right mental model is not “nothing can fail.” It is “**the old, complete state remains available while the new, complete state is built; switching is a small operation**.”
+
+## Atomicity for bioinformatics
+
+Bioinformatics has the same shape of problem, just with bigger files and fewer package managers.
+
+A workflow engine gives you a DAG, caching, and often resume-from-failure. That is not the same as an atomic publication. A Snakemake or Nextflow run can leave a `results/` directory containing outputs from two different reference databases, a half-written table, and a log from the run that almost finished. The pipeline was reproducible; the **published state** was not.
+
+The transferable pattern is simple: build beside, validate, publish by pointer.
+
+<figure>
+<svg width="100%" viewBox="0 0 760 430" xmlns="http://www.w3.org/2000/svg" style="max-width:100%;display:block;margin:1.5em auto;" role="img" aria-labelledby="fig-bioinformatics-release-title fig-bioinformatics-release-desc">
+  <title id="fig-bioinformatics-release-title">An atomic release pattern for bioinformatics</title>
+  <desc id="fig-bioinformatics-release-desc">Inputs feed a workflow DAG that writes into a staging directory. Validation and a manifest make the release immutable. The completed directory is renamed into a versioned release path, and a current symlink is switched atomically. The previous release remains available for rollback.</desc>
+  <rect width="760" height="430" fill="#f7f3e9" rx="12"/>
+  <text x="380" y="30" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="14" font-weight="700" fill="#1a1d18">Build beside, validate, publish by pointer</text>
+
+  <rect x="24" y="72" width="122" height="78" rx="7" fill="#e9e2d2" stroke="#c7bcaa"/>
+  <text x="38" y="94" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.5" font-weight="700" fill="#444a42">INPUTS</text>
+  <text x="38" y="112" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="8.5" fill="#6f756c">reads · samples</text>
+  <text x="38" y="126" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="8.5" fill="#6f756c">reference DB</text>
+  <text x="38" y="140" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="8.5" fill="#6f756c">code + params</text>
+
+  <line x1="146" y1="111" x2="174" y2="111" stroke="#6f756c" stroke-width="1.4"/>
+  <polygon points="174,111 166,106 166,116" fill="#6f756c"/>
+
+  <rect x="180" y="72" width="122" height="78" rx="7" fill="#e7edf3" stroke="#2f6f9f"/>
+  <text x="194" y="94" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.5" font-weight="700" fill="#204a69">DAG</text>
+  <text x="194" y="112" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="8.5" fill="#2f6f9f">rules · hashes</text>
+  <text x="194" y="126" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="8.5" fill="#2f6f9f">containers</text>
+  <text x="194" y="140" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="8.5" fill="#2f6f9f">provenance</text>
+
+  <line x1="302" y1="111" x2="330" y2="111" stroke="#6f756c" stroke-width="1.4"/>
+  <polygon points="330,111 322,106 322,116" fill="#6f756c"/>
+
+  <rect x="336" y="72" width="150" height="78" rx="7" fill="#fff4e5" stroke="#b3832f"/>
+  <text x="350" y="94" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.5" font-weight="700" fill="#755417">STAGING</text>
+  <text x="350" y="112" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="8.5" fill="#755417">results/.staging-RUN</text>
+  <text x="350" y="126" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="8.5" fill="#755417">validate + checksums</text>
+  <text x="350" y="140" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="8.5" fill="#755417">MANIFEST.sha256</text>
+
+  <line x1="486" y1="111" x2="514" y2="111" stroke="#6f756c" stroke-width="1.4"/>
+  <polygon points="514,111 506,106 506,116" fill="#6f756c"/>
+
+  <rect x="520" y="72" width="150" height="78" rx="7" fill="#d9eadf" stroke="#2f5d46"/>
+  <text x="534" y="94" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.5" font-weight="700" fill="#244c3b">RELEASE</text>
+  <text x="534" y="112" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="8.5" fill="#244c3b">results/2026-…-run42</text>
+  <text x="534" y="126" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="8.5" fill="#244c3b">immutable after rename</text>
+  <text x="534" y="140" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="8.5" fill="#244c3b">never edit in place</text>
+
+  <line x1="595" y1="150" x2="595" y2="196" stroke="#2f5d46" stroke-width="1.6"/>
+  <polygon points="595,196 590,188 600,188" fill="#2f5d46"/>
+
+  <rect x="520" y="202" width="150" height="66" rx="7" fill="#2f5d46" stroke="#244c3b"/>
+  <text x="534" y="224" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.5" font-weight="700" fill="#f7f3e9">CURRENT</text>
+  <text x="534" y="242" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="8.5" fill="#f7f3e9">current → run42</text>
+  <text x="534" y="256" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="8.5" fill="#f7f3e9">atomic symlink rename</text>
+
+  <rect x="24" y="202" width="448" height="66" rx="7" fill="#fbf0ec" stroke="#a8452f"/>
+  <text x="40" y="224" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.5" font-weight="700" fill="#7b3022">PREVIOUS RELEASE · run41</text>
+  <text x="40" y="242" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="8.5" fill="#7b3022">kept in place; current can point back to it</text>
+  <text x="40" y="256" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="8.5" fill="#7b3022">large files stay in the object store or a CoW snapshot</text>
+
+  <rect x="24" y="300" width="712" height="96" rx="8" fill="#eef2ec" stroke="#2f5d46"/>
+  <text x="40" y="324" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.5" font-weight="700" fill="#244c3b">The mapping is almost one-to-one</text>
+  <text x="40" y="346" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="8.7" fill="#244c3b">store path → content-addressed artifact · derivation → workflow rule · closure → lockfile/container</text>
+  <text x="40" y="364" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="8.7" fill="#244c3b">profile symlink → current release pointer · generation → analysis release · GC → retention policy</text>
+  <text x="40" y="382" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="8.7" fill="#6f756c">The hard part is not the rename. It is making the release self-describing and reproducible before it is published.</text>
+</svg>
+<figcaption><em>Figure 3.</em> A bioinformatics release can use the same contract as a NixOS generation: build in staging, validate and hash, publish by renaming a directory, and switch a single <code>current</code> pointer.</figcaption>
+</figure>
+
+A minimal version looks like this:
+
+```bash
+RUN="2026-12-14-run42"
+STAGE="results/.staging-$RUN"
+
+mkdir -p "$STAGE"
+snakemake --directory "$STAGE" --cores 16
+
+# Make the release describe itself before it becomes visible.
+(
+  cd "$STAGE"
+  sha256sum $(find . -type f ! -name MANIFEST.sha256 | sort) > MANIFEST.sha256
+)
+
+# Publish atomically: move the finished tree, then swap the pointer.
+mv "$STAGE" "results/$RUN"
+ln -s "results/$RUN" results/.current.next
+mv -Tf results/.current.next results/current
+```
+
+That snippet is deliberately small. The important part is the contract:
+
+- **Build in a private staging directory.** Nothing downstream reads a half-written result.
+- **Validate before publishing.** Check row counts, expected outputs, checksums, and the software/reference versions.
+- **Write a manifest.** Record inputs, parameters, container digests, and output hashes. The manifest is what makes the release reproducible after the fact.
+- **Move, do not merge.** Renaming a complete directory into place is atomic on the same filesystem. `mv -Tf` over a symlink is the pointer switch.
+- **Keep the old release.** Rollback is pointing `current` at the previous directory, not restoring files from a backup.
+
+### What this buys a lab
+
+- **Reference database upgrades become reversible.** Keep the GTDB-Tk or CheckM database release alongside the analysis release. When taxonomy shifts, you can compare generations instead of overwriting the only result.
+- **MAG catalogues get a history.** A catalogue is a set of bins plus metadata plus thresholds. Treat the whole set as a generation, not a mutable folder of FASTA files.
+- **Metadata and files can move together.** Use PostgreSQL transactions for sample and run metadata, and an object-store version or a CoW snapshot for large files. The release manifest is the join point.
+- **Failed runs stop contaminating the next one.** The staging directory is disposable; the published namespace only contains validated releases.
+- **Retention becomes explicit.** Garbage collection is a policy decision, just as it is with `nix-collect-garbage`.
+
+The analogy has limits. Sequencing data is often too large to duplicate for every release, and object stores do not give you a single atomic rename across buckets. In practice, use the cheapest snapshot primitive your storage provides — Btrfs/ZFS snapshots, S3 versioning, a content-addressed cache — and keep the **pointer** small and atomic. The principle survives even when the bytes do not move.
+
+## A small checklist
+
+Before calling a system or an analysis “atomic,” ask:
+
+1. Can I build the new state while the old state is still intact?
+2. Is the switch one small operation, or a sequence of hooks that can stop halfway?
+3. Does the old state remain available after the switch?
+4. Can I roll back without restoring from a backup?
+5. What state is outside the transaction — data, credentials, external services?
+6. Does the new state describe its inputs and versions well enough to be reproduced?
+
+If the answer to the first four is yes, you have the NixOS shape. If the answer to the last two is no, you have a reproducible build with an unreproducible history.
+
+---
+
+Arch taught me the failure mode: a boot chain can be complete in every layer except the one that matters. NixOS taught me the model: **never mutate the only copy of a working system; build a new one beside it and switch a pointer.** Bioinformatics needs the same discipline. The result you are currently editing should not be the only copy of the result you are trying to keep.
+
+## Sources and further reading
+
+- [How Nix works — atomic upgrades](https://nixos.org/guides/how-nix-works/#atomic), NixOS Foundation.
+- Eelco Dolstra, [*The Purely Functional Software Deployment Model*](https://researchr.org/publication/Dolstra2006), PhD thesis, Utrecht University, 2006.
+- Eelco Dolstra, Andres Löh, Nicolas Pierron, [*NixOS: A Purely Functional Linux Distribution*](https://doi.org/10.1017/S0956796810000195), Journal of Functional Programming, 2010.
+- [NixOS research publications](https://nixos.org/research/).
+- [Snakemake documentation](https://snakemake.readthedocs.io/) and [Nextflow documentation](https://www.nextflow.io/docs/latest/) for workflow caching and resume semantics.
