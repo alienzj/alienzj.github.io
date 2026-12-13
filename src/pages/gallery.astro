@@ -1,0 +1,321 @@
+---
+import { getCollection } from 'astro:content';
+import { Image } from 'astro:assets';
+import BaseHead from '../components/BaseHead.astro';
+import Footer from '../components/Footer.astro';
+import GalleryPlate from '../components/GalleryPlate.astro';
+import Header from '../components/Header.astro';
+import { SITE_TITLE } from '../consts';
+
+const items = (await getCollection('gallery')).sort(
+  (a, b) => (a.data.order ?? 999) - (b.data.order ?? 999),
+);
+
+const categories = ['All', 'Sweden', 'China', 'Lab', 'Everyday'];
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <BaseHead
+      title={`Gallery | ${SITE_TITLE}`}
+      description="A visual notebook of travel, daily life, colour studies, and small observations between Shenzhen and Umeå."
+    />
+    <style>
+      .gallery-main {
+        max-width: var(--max-width-site);
+      }
+
+      .gallery-hero {
+        padding: var(--space-16) 0 var(--space-12);
+        max-width: 820px;
+      }
+
+      .eyebrow {
+        display: flex;
+        align-items: center;
+        gap: var(--space-3);
+        margin-bottom: var(--space-5);
+        font-family: var(--font-mono);
+        font-size: 0.6875rem;
+        font-weight: 700;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--accent);
+      }
+
+      .eyebrow::before {
+        content: "";
+        width: 26px;
+        height: 1px;
+        background: var(--accent);
+      }
+
+      .gallery-hero h1 {
+        font-size: clamp(3rem, 7vw, 5.4rem);
+        line-height: 0.98;
+        letter-spacing: -0.05em;
+        margin: 0 0 var(--space-6);
+      }
+
+      .gallery-hero h1 em {
+        color: var(--accent);
+        font-weight: 400;
+      }
+
+      .gallery-hero p {
+        max-width: 580px;
+        color: var(--text-secondary);
+        font-size: 1.125rem;
+        line-height: 1.7;
+        margin: 0;
+      }
+
+      .gallery-hero .places {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-2);
+        margin-top: var(--space-6);
+        font-family: var(--font-mono);
+        font-size: 0.6875rem;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--text-muted);
+      }
+
+      .gallery-filters {
+        display: flex;
+        gap: var(--space-2);
+        flex-wrap: wrap;
+        padding: var(--space-4) 0 var(--space-8);
+        border-top: 1px solid var(--border);
+      }
+
+      .filter {
+        border: 1px solid var(--border);
+        background: transparent;
+        color: var(--text-secondary);
+        font-family: var(--font-mono);
+        font-size: 0.6875rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        padding: var(--space-2) var(--space-4);
+        border-radius: 9999px;
+        cursor: pointer;
+        transition: all 0.2s ease;
+      }
+
+      .filter:hover {
+        color: var(--accent);
+        border-color: var(--accent);
+      }
+
+      .filter.active {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: var(--accent-foreground);
+      }
+
+      .gallery-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+        grid-auto-flow: dense;
+        gap: var(--space-6);
+        padding-bottom: var(--space-20);
+      }
+
+      .gallery-card {
+        min-width: 0;
+      }
+
+      .gallery-card[hidden] {
+        display: none;
+      }
+
+      .gallery-card.featured {
+        grid-column: span 2;
+      }
+
+      .card-media {
+        position: relative;
+        overflow: hidden;
+        aspect-ratio: 4 / 5;
+        border-radius: var(--radius-md);
+        border: 1px solid var(--border);
+        background: var(--bg-secondary);
+      }
+
+      .gallery-card.featured .card-media {
+        aspect-ratio: 16 / 10;
+      }
+
+      .card-media :global(img) {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        border: 0;
+        border-radius: 0;
+        box-shadow: none;
+        transition: transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+      }
+
+      .gallery-card:hover .card-media :global(img) {
+        transform: scale(1.025);
+      }
+
+      .card-index {
+        position: absolute;
+        top: var(--space-3);
+        right: var(--space-3);
+        z-index: 2;
+        font-family: var(--font-mono);
+        font-size: 0.625rem;
+        letter-spacing: 0.1em;
+        color: var(--bg-primary);
+        background: color-mix(in srgb, var(--text-primary) 65%, transparent);
+        padding: 0.2rem 0.35rem;
+        border-radius: var(--radius-sm);
+      }
+
+      .card-body {
+        padding: var(--space-4) var(--space-1) 0;
+      }
+
+      .card-kicker {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
+        font-family: var(--font-mono);
+        font-size: 0.625rem;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--accent);
+        margin-bottom: var(--space-2);
+      }
+
+      .card-kicker .dot {
+        width: 4px;
+        height: 4px;
+        border-radius: 50%;
+        background: var(--border-strong);
+      }
+
+      .card-body h2 {
+        font-family: var(--font-display);
+        font-size: 1.4rem;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+        border: 0;
+        padding: 0;
+        margin: 0 0 var(--space-1);
+      }
+
+      .card-caption {
+        margin: 0;
+        color: var(--text-secondary);
+        font-size: 0.9rem;
+        line-height: 1.55;
+      }
+
+
+      @media (max-width: 768px) {
+        .gallery-hero h1 {
+          font-size: 3rem;
+        }
+        .gallery-card.featured {
+          grid-column: span 1;
+        }
+        .gallery-card.featured .card-media {
+          aspect-ratio: 4 / 5;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <Header />
+    <main class="wide-main gallery-main fade-in">
+      <div class="gallery-hero">
+        <div class="eyebrow">Field notes</div>
+        <h1>A visual notebook<br /><em>from Shenzhen to Umeå.</em></h1>
+        <p>
+          Travel, daily life, lab light, and the small things worth keeping.
+          A growing record of two places and the life between them.
+        </p>
+        <div class="places">
+          <span>深圳</span>
+          <span>·</span>
+          <span>Umeå</span>
+        </div>
+      </div>
+
+      <div class="gallery-filters" aria-label="Filter gallery by place">
+        {categories.map((category) => (
+          <button
+            class:list={["filter", { active: category === "All" }]}
+            data-filter={category}
+            type="button"
+          >
+            {category}
+          </button>
+        ))}
+      </div>
+
+      <section class="gallery-grid" aria-label="Gallery">
+        {items.map((item, index) => (
+          <article
+            class:list={["gallery-card", { featured: item.data.featured }]}
+            data-category={item.data.category}
+          >
+            <div class="card-media">
+              {item.data.image ? (
+                <Image
+                  src={item.data.image}
+                  alt={item.data.alt}
+                  widths={[480, 800, 1200]}
+                  sizes={item.data.featured ? "(max-width: 768px) 100vw, 66vw" : "(max-width: 768px) 100vw, 33vw"}
+                />
+              ) : (
+                <GalleryPlate
+                  art={item.data.art ?? "everyday"}
+                  alt={item.data.alt}
+                />
+              )}
+              <span class="card-index">{String(index + 1).padStart(2, "0")}</span>
+            </div>
+            <div class="card-body">
+              <div class="card-kicker">
+                <span>{item.data.category}</span>
+                {item.data.location && (
+                  <>
+                    <span class="dot"></span>
+                    <span>{item.data.location}</span>
+                  </>
+                )}
+              </div>
+              <h2>{item.data.title}</h2>
+              {item.data.caption && <p class="card-caption">{item.data.caption}</p>}
+            </div>
+          </article>
+        ))}
+      </section>
+    </main>
+    <Footer />
+
+    <script is:inline>
+      const filters = document.querySelectorAll("[data-filter]");
+      const cards = document.querySelectorAll("[data-category]");
+
+      filters.forEach((button) => {
+        button.addEventListener("click", () => {
+          filters.forEach((candidate) => candidate.classList.toggle("active", candidate === button));
+          const selected = button.getAttribute("data-filter");
+          cards.forEach((card) => {
+            card.hidden =
+              selected !== "All" &&
+              card.getAttribute("data-category") !== selected;
+          });
+        });
+      });
+    </script>
+  </body>
+</html>

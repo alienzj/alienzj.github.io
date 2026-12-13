@@ -1,0 +1,218 @@
+---
+const nodes = Array.from({ length: 25 }, (_, i) => {
+  const y = 92 + i * 15;
+  const phase = i * 0.58;
+  const amplitude = 54;
+  return {
+    y,
+    x1: 280 + Math.sin(phase) * amplitude,
+    x2: 280 - Math.sin(phase) * amplitude,
+    midX: 280,
+    i,
+  };
+});
+
+const colonies = [
+  { x: 104, y: 150, r: 13, tone: 'a' },
+  { x: 88, y: 244, r: 7, tone: 'b' },
+  { x: 130, y: 356, r: 18, tone: 'c' },
+  { x: 182, y: 430, r: 8, tone: 'a' },
+  { x: 456, y: 146, r: 9, tone: 'b' },
+  { x: 472, y: 250, r: 15, tone: 'c' },
+  { x: 430, y: 360, r: 6, tone: 'a' },
+  { x: 382, y: 438, r: 11, tone: 'b' },
+  { x: 206, y: 102, r: 5, tone: 'c' },
+  { x: 352, y: 112, r: 6, tone: 'a' },
+];
+---
+
+<figure class="helix-figure">
+  <svg
+    class="helix-art"
+    viewBox="0 0 560 560"
+    role="img"
+    aria-labelledby="helix-title helix-desc"
+  >
+    <title id="helix-title">A double helix inside a culture dish</title>
+    <desc id="helix-desc">
+      A stylized DNA helix sits inside a circular culture dish. The left half is
+      warm vermilion and gold, labelled Shenzhen; the right half is cool blue and
+      pale gold, labelled Umeå. Microbial colonies dot the rim.
+    </desc>
+
+    <circle class="dish" cx="280" cy="280" r="224" />
+    <path class="dish-warm" d="M280 56 A224 224 0 0 0 280 504 Z" />
+    <path class="dish-cool" d="M280 56 A224 224 0 0 1 280 504 Z" />
+    <circle class="dish-ring" cx="280" cy="280" r="206" />
+    <circle class="dish-ring dashed" cx="280" cy="280" r="184" />
+
+    <g class="colonies">
+      {colonies.map((c) => (
+        <g class={`colony colony-${c.tone}`}>
+          <circle cx={c.x} cy={c.y} r={c.r + 5} class="colony-halo" />
+          <circle cx={c.x} cy={c.y} r={c.r} />
+          <circle cx={c.x - c.r * 0.25} cy={c.y - c.r * 0.25} r={Math.max(c.r * 0.18, 1.5)} class="colony-glint" />
+        </g>
+      ))}
+    </g>
+
+    <g class="cultural-mark cultural-mark-left" aria-hidden="true">
+      <path d="M58 136c18-18 44-10 42 10-2 16-22 18-30 7" />
+      <path d="M62 150c10-8 20-6 24 2" />
+      <text x="62" y="184">深圳</text>
+    </g>
+
+    <g class="cultural-mark cultural-mark-right" aria-hidden="true">
+      <path d="M470 112v34M456 121l28 16M484 121l-28 16" />
+      <path d="M463 132l14-6M483 150l-14-6" />
+      <text x="452" y="184">Umeå</text>
+    </g>
+
+    <g class="helix">
+      {nodes.map((n) => (
+        <g class="rung">
+          <line x1={n.x1} y1={n.y} x2={n.x2} y2={n.y} />
+          <circle cx={n.x1} cy={n.y} r={n.i % 4 === 0 ? 4.5 : 3} class="node-a" />
+          <circle cx={n.x2} cy={n.y} r={n.i % 5 === 0 ? 4.5 : 3} class="node-b" />
+        </g>
+      ))}
+    </g>
+
+    <text class="art-label" x="280" y="34" text-anchor="middle">DNA · MAGs · 16S</text>
+    <text class="art-label small" x="280" y="530" text-anchor="middle">THE LAB AND THE FIELD</text>
+  </svg>
+  <figcaption>
+    A double helix in a culture dish — the warm half from Shenzhen, the cool half from Umeå.
+  </figcaption>
+</figure>
+
+<style>
+  .helix-figure {
+    margin: 0;
+    padding: 0;
+  }
+
+  .helix-art {
+    width: 100%;
+    height: auto;
+    display: block;
+    overflow: visible;
+  }
+
+  .dish {
+    fill: var(--bg-secondary);
+    stroke: var(--border-strong);
+    stroke-width: 1.5;
+  }
+
+  .dish-warm {
+    fill: var(--accent-warm);
+    opacity: 0.1;
+  }
+
+  .dish-cool {
+    fill: var(--accent-cool);
+    opacity: 0.12;
+  }
+
+  .dish-ring {
+    fill: none;
+    stroke: var(--border-strong);
+    stroke-width: 1;
+    opacity: 0.7;
+  }
+
+  .dish-ring.dashed {
+    stroke-dasharray: 2 11;
+    stroke-linecap: round;
+    opacity: 0.55;
+  }
+
+  .colony {
+    opacity: 0.9;
+  }
+
+  .colony-a { fill: var(--accent-warm); }
+  .colony-b { fill: var(--accent); }
+  .colony-c { fill: var(--accent-gold); }
+
+  .colony-halo {
+    opacity: 0.16;
+  }
+
+  .colony-glint {
+    fill: var(--bg-primary);
+    opacity: 0.65;
+  }
+
+  .cultural-mark path {
+    fill: none;
+    stroke: var(--accent-warm);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    opacity: 0.75;
+  }
+
+  .cultural-mark-right path {
+    stroke: var(--accent-cool);
+  }
+
+  .cultural-mark text {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.16em;
+    fill: var(--text-muted);
+  }
+
+  .rung line {
+    stroke: var(--border-strong);
+    stroke-width: 1.4;
+    opacity: 0.8;
+  }
+
+  .node-a { fill: var(--accent-warm); }
+  .node-b { fill: var(--accent); }
+  .node-a, .node-b { stroke: var(--bg-primary); stroke-width: 1.5; }
+
+  .art-label {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.22em;
+    fill: var(--text-muted);
+  }
+
+  .art-label.small {
+    font-size: 8.5px;
+    letter-spacing: 0.3em;
+    fill: var(--text-muted);
+    opacity: 0.8;
+  }
+
+  figcaption {
+    margin-top: var(--space-4);
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    line-height: 1.6;
+    letter-spacing: 0.02em;
+    color: var(--text-muted);
+    text-align: center;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .colonies {
+      animation: colony-drift 14s ease-in-out infinite alternate;
+      transform-origin: 280px 280px;
+    }
+  }
+
+  @keyframes colony-drift {
+    from { transform: rotate(-0.7deg) scale(1); }
+    to { transform: rotate(0.7deg) scale(1.012); }
+  }
+
+  @media (max-width: 640px) {
+    figcaption {
+      text-align: left;
+    }
+  }
+</style>

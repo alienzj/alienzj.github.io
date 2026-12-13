@@ -32,11 +32,34 @@ const projects = defineCollection({
 });
 
 const dotfiles = defineCollection({
-	loader: glob({ base: './src/content/dotfiles', pattern: ['docs/**/*.md', '*.md'] }),
+	// Keep the public docs surface intentional: AGENTS is the canonical agent
+	// guide, while the CLAUDE/GEMINI symlinks are duplicates. CHECK.md and
+	// github-student.md are private operational notes and must not be published.
+	loader: glob({
+		base: './src/content/dotfiles',
+		pattern: ['docs/**/*.md', 'README.md', 'AGENTS.md', 'CHANGELOG.md'],
+	}),
 	schema: z.object({
 		title: z.string().optional(),
 		description: z.string().optional(),
 	}),
 });
 
-export const collections = { blog, projects, dotfiles };
+const gallery = defineCollection({
+	loader: glob({ base: './src/content/gallery', pattern: '**/*.{md,mdx,yaml,yml}' }),
+	schema: ({ image }) =>
+		z.object({
+			title: z.string(),
+			category: z.enum(['Sweden', 'China', 'Lab', 'Everyday']),
+			location: z.string().optional(),
+			date: z.coerce.date().optional(),
+			image: image().optional(),
+			art: z.enum(['sweden', 'china', 'lab', 'everyday']).optional(),
+			alt: z.string(),
+			caption: z.string().optional(),
+			featured: z.boolean().optional().default(false),
+			order: z.number().optional().default(999),
+		}),
+});
+
+export const collections = { blog, projects, dotfiles, gallery };

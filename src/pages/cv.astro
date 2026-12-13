@@ -6,6 +6,57 @@ import { SITE_TITLE } from '../consts';
 
 const projects = (await getCollection('projects'))
   .sort((a, b) => (a.data.order ?? 999) - (b.data.order ?? 999));
+
+const appointments = [
+  {
+    period: '2026 — present',
+    role: 'PhD Student',
+    place: 'Department of Clinical Microbiology, Umeå University',
+  },
+  {
+    period: '2022 — 2025',
+    role: 'Bioinformatician',
+    place: 'Faculty of Medicine, The Chinese University of Hong Kong',
+  },
+  {
+    period: '2021 — 2022',
+    role: 'Research Assistant',
+    place: 'HKU-Pasteur Research Pole, School of Public Health, HKU',
+  },
+  {
+    period: '2016 — 2021',
+    role: 'Bioinformatics Assistant Researcher',
+    place: 'Center of Metagenomics Research, BGI-SZ Research',
+  },
+];
+
+const publications = [
+  {
+    title: 'Gut microbiome composition and strain-sharing in multiplex autism spectrum disorder families',
+    venue: 'Nature Communications · 2026',
+    href: 'https://doi.org/10.1038/s41467-026-70142-7',
+  },
+  {
+    title: 'BioArchLinux: community-driven fresh reproducible software repository for life sciences',
+    venue: 'Bioinformatics · 2025',
+    href: 'https://doi.org/10.1093/bioinformatics/btaf106',
+  },
+  {
+    title: 'Early-life antibiotic exposure aggravates hepatic steatosis through enhanced endotoxemia and lipotoxic effects driven by gut Parabacteroides',
+    venue: 'MedComm · 2025',
+    href: 'https://doi.org/10.1002/mco2.70104',
+  },
+  {
+    title: 'Life History Recorded in the Vagino-Cervical Microbiome Along with Multi-Omes',
+    venue: 'Genomics, Proteomics & Bioinformatics · 2022',
+    href: 'https://doi.org/10.1016/j.gpb.2021.01.005',
+  },
+  {
+    title: 'Over 50,000 Metagenomically Assembled Draft Genomes for the Human Oral Microbiome Reveal New Taxa',
+    venue: 'Genomics, Proteomics & Bioinformatics · 2022',
+    href: 'https://doi.org/10.1016/j.gpb.2021.05.001',
+  },
+];
 ---
 
 <!doctype html>
@@ -105,6 +156,16 @@ const projects = (await getCollection('projects'))
         margin-right: var(--space-2);
       }
 
+      .cv-list .pub-venue {
+        font-family: var(--font-mono);
+        font-size: 0.8rem;
+        color: var(--text-muted);
+      }
+
+      .contact-info a {
+        color: var(--link);
+      }
+
       .tech-stack {
         display: grid;
         grid-template-columns: 1fr 1fr;
@@ -161,7 +222,9 @@ const projects = (await getCollection('projects'))
       <header class="header">
         <h1>alienzj</h1>
         <div class="contact-info">
-          Bioinformatics Engineer | Researcher | alienzj.org
+          PhD Student · Clinical Microbiology · Umeå University<br />
+          <a href="https://orcid.org/0000-0002-5789-6296" target="_blank" rel="noopener noreferrer">ORCID 0000-0002-5789-6296</a>
+          · alienzj.org
         </div>
       </header>
 
@@ -172,6 +235,28 @@ const projects = (await getCollection('projects'))
           robust tools for metagenomics data analysis. Focused on high-throughput pipeline 
           development, workflow automation, and AI-powered scientific discovery.
         </p>
+      </section>
+
+      <section>
+        <h2>Appointments</h2>
+        <ul class="cv-list">
+          {appointments.map((item) => (
+            <li>
+              <strong>{item.period}</strong>
+              {item.role} · {item.place}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section>
+        <h2>Education</h2>
+        <ul class="cv-list">
+          <li>
+            <strong>2012 — 2016</strong>
+            BSc in Bioinformatics · College of Informatics, Huazhong Agricultural University
+          </li>
+        </ul>
       </section>
 
       <section>
@@ -194,6 +279,19 @@ const projects = (await getCollection('projects'))
             <p>LLM orchestration, LangChain, Autonomous Agents for Science</p>
           </div>
         </div>
+      </section>
+
+      <section>
+        <h2>Selected Publications</h2>
+        <ul class="cv-list">
+          {publications.map((paper) => (
+            <li>
+              <a href={paper.href} target="_blank" rel="noopener noreferrer">{paper.title}</a>
+              <br />
+              <span class="pub-venue">{paper.venue}</span>
+            </li>
+          ))}
+        </ul>
       </section>
 
       <section>

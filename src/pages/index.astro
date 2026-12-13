@@ -2,8 +2,10 @@
 import { getCollection } from 'astro:content';
 import BaseHead from '../components/BaseHead.astro';
 import Footer from '../components/Footer.astro';
-import Header from '../components/Header.astro';
 import FormattedDate from '../components/FormattedDate.astro';
+import GalleryPlate from '../components/GalleryPlate.astro';
+import Header from '../components/Header.astro';
+import HelixArt from '../components/HelixArt.astro';
 import ProjectCard from '../components/ProjectCard.astro';
 import { SITE_DESCRIPTION, SITE_TITLE } from '../consts';
 
@@ -12,8 +14,12 @@ const posts = (await getCollection('blog'))
   .slice(0, 3);
 
 const featuredProjects = (await getCollection('projects'))
-  .filter(project => project.data.featured)
+  .filter((project) => project.data.featured)
   .sort((a, b) => (a.data.order ?? 999) - (b.data.order ?? 999));
+
+const fieldNotes = (await getCollection('gallery'))
+  .sort((a, b) => (a.data.order ?? 999) - (b.data.order ?? 999))
+  .slice(0, 3);
 ---
 
 <!doctype html>
@@ -21,157 +27,488 @@ const featuredProjects = (await getCollection('projects'))
   <head>
     <BaseHead title={SITE_TITLE} description={SITE_DESCRIPTION} />
     <style>
-      .hero {
-        padding: var(--space-16) 0 var(--space-20);
+      .home-main {
+        max-width: var(--max-width-site);
       }
 
-      .hero h1 {
-        font-size: clamp(3.5rem, 10vw, 5.5rem);
-        font-weight: 800;
-        letter-spacing: -0.06em;
-        line-height: 0.95;
-        margin-bottom: var(--space-8);
+      /* ── Hero ───────────────────────────────────────────────────── */
+      .home-hero {
+        display: grid;
+        grid-template-columns: minmax(0, 1.08fr) minmax(300px, 0.92fr);
+        gap: clamp(2rem, 5vw, 5rem);
+        align-items: center;
+        padding: var(--space-12) 0 var(--space-16);
+        border-bottom: 1px solid var(--border);
+        margin-bottom: 0;
       }
 
-      .hero p {
-        font-size: 1.25rem;
-        color: var(--text-secondary);
-        max-width: 680px;
-        line-height: 1.6;
+      .eyebrow {
+        display: flex;
+        align-items: center;
+        gap: var(--space-3);
         margin-bottom: var(--space-6);
+        font-family: var(--font-mono);
+        font-size: 0.6875rem;
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--text-secondary);
       }
 
-      .hero p strong {
+      .status-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--accent);
+        box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 16%, transparent);
+      }
+
+      .home-hero h1 {
+        font-size: clamp(3.4rem, 7vw, 6.6rem);
+        line-height: 0.93;
+        letter-spacing: -0.06em;
+        margin: 0 0 var(--space-8);
+        max-width: 760px;
+      }
+
+      .home-hero h1 em {
+        color: var(--accent);
+        font-style: italic;
+        font-weight: 400;
+      }
+
+      .lede {
+        max-width: 610px;
+        font-size: 1.1875rem;
+        line-height: 1.7;
+        color: var(--text-secondary);
+        margin: 0 0 var(--space-8);
+      }
+
+      .lede strong {
         color: var(--text-primary);
         font-weight: 600;
       }
 
-      .section-title {
+      .hero-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-3);
+        margin-bottom: var(--space-10);
+      }
+
+      .button {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-2);
+        padding: var(--space-3) var(--space-5);
+        border-radius: 9999px;
         font-family: var(--font-mono);
         font-size: 0.75rem;
         font-weight: 700;
+        letter-spacing: 0.04em;
         text-transform: uppercase;
-        letter-spacing: 0.15em;
+        text-decoration: none;
+        transition: all 0.2s ease;
+      }
+
+      .button.primary {
+        background: var(--accent);
+        color: var(--accent-foreground);
+      }
+
+      .button.primary:hover {
+        filter: brightness(1.08);
+        gap: var(--space-3);
+      }
+
+      .button.ghost {
+        border: 1px solid var(--border-strong);
+        color: var(--text-primary);
+      }
+
+      .button.ghost:hover {
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+
+      .hero-facts {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: var(--space-5);
+        margin: 0;
+        padding-top: var(--space-6);
+        border-top: 1px solid var(--border);
+      }
+
+      .hero-facts div {
+        min-width: 0;
+      }
+
+      .hero-facts dt {
+        font-family: var(--font-mono);
+        font-size: 0.625rem;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
         color: var(--text-muted);
-        margin-bottom: var(--space-10);
-        display: flex;
-        align-items: center;
-        gap: var(--space-6);
+        margin-bottom: var(--space-1);
       }
 
-      .section-title::after {
+      .hero-facts dd {
+        margin: 0;
+        font-size: 0.875rem;
+        line-height: 1.5;
+        color: var(--text-secondary);
+      }
+
+      .art-wrap {
+        position: relative;
+        padding: var(--space-4);
+      }
+
+      .art-wrap::before {
         content: "";
-        flex: 1;
-        height: 1px;
-        background: var(--border);
+        position: absolute;
+        inset: 12% 6% 8%;
+        background: radial-gradient(circle, color-mix(in srgb, var(--accent) 14%, transparent), transparent 68%);
+        filter: blur(30px);
+        z-index: -1;
       }
 
+      /* ── Now strip ──────────────────────────────────────────────── */
+      .now-strip {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: var(--space-6);
+        padding: var(--space-6) 0;
+        border-bottom: 1px solid var(--border);
+        font-size: 0.9375rem;
+        color: var(--text-secondary);
+      }
+
+      .now-strip .now-label {
+        flex: none;
+        font-family: var(--font-mono);
+        font-size: 0.625rem;
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--accent);
+      }
+
+      .now-strip p {
+        margin: 0;
+      }
+
+      .now-strip a {
+        flex: none;
+        font-family: var(--font-mono);
+        font-size: 0.6875rem;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+      }
+
+      /* ── Sections ───────────────────────────────────────────────── */
       section {
         margin-bottom: var(--space-24);
       }
 
+      .section-head {
+        display: grid;
+        grid-template-columns: auto 1fr auto;
+        align-items: baseline;
+        gap: var(--space-4);
+        padding-bottom: var(--space-4);
+        border-bottom: 1px solid var(--border);
+        margin-bottom: var(--space-8);
+      }
+
+      .section-head .section-index {
+        font-family: var(--font-mono);
+        font-size: 0.625rem;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        color: var(--accent);
+      }
+
+      .section-head h2 {
+        font-family: var(--font-display);
+        font-size: clamp(1.8rem, 3vw, 2.5rem);
+        font-weight: 600;
+        letter-spacing: -0.03em;
+        border: 0;
+        padding: 0;
+        margin: 0;
+      }
+
+      .section-head a {
+        font-family: var(--font-mono);
+        font-size: 0.6875rem;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        white-space: nowrap;
+      }
+
       .project-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
         gap: var(--space-4);
       }
 
-      .blog-list {
+      /* ── Field notes ────────────────────────────────────────────── */
+      .field-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: var(--space-5);
+      }
+
+      .field-card {
+        display: block;
+        text-decoration: none;
+        color: inherit;
+        min-width: 0;
+      }
+
+      .field-media {
+        position: relative;
+        aspect-ratio: 4 / 5;
+        overflow: hidden;
+        border-radius: var(--radius-md);
+        border: 1px solid var(--border);
+        background: var(--bg-secondary);
+      }
+
+      .field-card:hover .field-media {
+        border-color: var(--accent);
+      }
+
+      .field-card .field-media :global(.art-plate) {
+        transition: transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+      }
+
+      .field-card:hover .field-media :global(.art-plate) {
+        transform: scale(1.02);
+      }
+
+      .field-body {
+        display: flex;
+        justify-content: space-between;
+        gap: var(--space-3);
+        padding-top: var(--space-3);
+      }
+
+      .field-title {
+        font-family: var(--font-display);
+        font-size: 1.15rem;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+        color: var(--text-primary);
+        margin: 0;
+      }
+
+      .field-category {
+        font-family: var(--font-mono);
+        font-size: 0.625rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--text-muted);
+        padding-top: 0.25rem;
+        white-space: nowrap;
+      }
+
+      /* ── Writing list ───────────────────────────────────────────── */
+      .writing-list {
         list-style: none;
         padding: 0;
         margin: 0;
-        display: flex;
-        flex-direction: column;
-        gap: var(--space-1);
       }
 
-      .blog-item {
-        position: relative;
+      .writing-item + .writing-item {
+        border-top: 1px solid var(--border);
       }
 
-      .blog-link {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
+      .writing-link {
+        display: grid;
+        grid-template-columns: 110px minmax(0, 1fr) auto;
+        gap: var(--space-5);
+        align-items: baseline;
+        padding: var(--space-5) 0;
         text-decoration: none;
-        padding: var(--space-4) var(--space-6);
-        margin: 0 calc(var(--space-6) * -1);
-        border-radius: var(--radius-md);
-        transition: all 0.2s ease;
+        color: inherit;
       }
 
-      .blog-link:hover {
-        background: var(--bg-tertiary);
-      }
-
-      .blog-link .title {
-        font-weight: 600;
-        color: var(--text-primary);
-        font-size: 1.125rem;
-        letter-spacing: -0.01em;
-      }
-
-      .blog-link .date {
+      .writing-date {
         font-family: var(--font-mono);
-        font-size: 0.75rem;
+        font-size: 0.6875rem;
         color: var(--text-muted);
         text-transform: uppercase;
-        letter-spacing: 0.05em;
+        letter-spacing: 0.04em;
       }
 
-      .view-all {
-        display: inline-flex;
-        align-items: center;
-        gap: var(--space-2);
-        margin-top: var(--space-10);
-        font-size: 0.875rem;
-        font-weight: 700;
+      .writing-title {
+        font-size: 1.2rem;
+        font-weight: 600;
+        letter-spacing: -0.02em;
         color: var(--text-primary);
-        text-decoration: none;
-        font-family: var(--font-mono);
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
+        line-height: 1.35;
       }
 
-      .view-all:hover {
-        gap: var(--space-3);
+      .writing-link:hover .writing-title {
+        color: var(--accent);
+      }
+
+      .writing-tag {
+        font-family: var(--font-mono);
+        font-size: 0.625rem;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--text-muted);
+        white-space: nowrap;
+      }
+
+      /* ── Contact ────────────────────────────────────────────────── */
+      .contact-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: var(--space-10);
+        align-items: start;
+      }
+
+      .contact-grid p {
+        font-size: 1.1rem;
+        line-height: 1.7;
+        color: var(--text-secondary);
+        margin: 0;
+        max-width: 520px;
+      }
+
+      .contact-links {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: var(--space-2);
+      }
+
+      .contact-link {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-2);
+        padding: var(--space-3) 0;
+        border-bottom: 1px solid var(--border);
+        font-family: var(--font-mono);
+        font-size: 0.75rem;
+        text-decoration: none;
+        color: var(--text-secondary);
+      }
+
+      .contact-link:hover {
+        color: var(--accent);
+      }
+
+      @media (max-width: 900px) {
+        .home-hero {
+          grid-template-columns: 1fr;
+          padding-top: var(--space-6);
+        }
+        .art-wrap {
+          max-width: 520px;
+          margin: 0 auto;
+        }
+        .field-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .contact-grid {
+          grid-template-columns: 1fr;
+        }
       }
 
       @media (max-width: 640px) {
-        .hero h1 {
-          font-size: 3rem;
+        .home-hero h1 {
+          font-size: 3.25rem;
         }
-        .blog-link {
+        .hero-facts {
+          grid-template-columns: 1fr;
+          gap: var(--space-3);
+        }
+        .now-strip {
           flex-direction: column;
-          align-items: flex-start;
           gap: var(--space-2);
+        }
+        .field-grid {
+          grid-template-columns: 1fr;
+        }
+        .section-head {
+          grid-template-columns: auto 1fr;
+        }
+        .section-head a {
+          grid-column: 2;
+        }
+        .writing-link {
+          grid-template-columns: 1fr;
+          gap: var(--space-1);
         }
       }
     </style>
   </head>
   <body>
     <Header />
-    <main class="fade-in">
-      <section class="hero">
-        <h1 class="text-gradient">alienzj</h1>
-        <p>
-          <strong>Microbiome Informatics Researcher</strong> & Bioinformatics Engineer.
-          Dedicated to deciphering the microbial world through metagenomics, 
-          computational ecology, and AI-powered scientific workflows.
-        </p>
-        <p>
-          Co-founder of <a href="https://github.com/ohmeta">OhMeta</a> and active contributor to 
-          <a href="https://github.com/snakemake">Snakemake</a>, 
-          <a href="https://github.com/bioconda">BioConda</a>, and 
-          <a href="https://github.com/metagenome-atlas">Metagenome Atlas</a>.
-        </p>
+    <main class="wide-main home-main fade-in">
+      <section class="home-hero">
+        <div class="hero-copy">
+          <div class="eyebrow">
+            <span class="status-dot"></span>
+            Microbiome informatics · Shenzhen ↔ Umeå
+          </div>
+          <h1>Reading the <em>invisible</em> ecosystem.</h1>
+          <p class="lede">
+            I study microbial communities with metagenomics, and build the
+            reproducible tools that make the science last. Co-founder of
+            <strong>OhMeta</strong>; contributor to
+            <a href="https://github.com/snakemake">Snakemake</a>,
+            <a href="https://github.com/bioconda">BioConda</a>, and
+            <a href="https://github.com/metagenome-atlas">Metagenome Atlas</a>.
+          </p>
+          <div class="hero-actions">
+            <a href="/projects" class="button primary">Explore projects <span aria-hidden="true">→</span></a>
+            <a href="/blog" class="button ghost">Read the writing</a>
+            <a href="/gallery" class="button ghost">Field notes</a>
+          </div>
+          <dl class="hero-facts">
+            <div>
+              <dt>Focus</dt>
+              <dd>MAGs · metagenomics · microbial ecology</dd>
+            </div>
+            <div>
+              <dt>Tooling</dt>
+              <dd>Snakemake · Python · NixOS</dd>
+            </div>
+            <div>
+              <dt>Elsewhere</dt>
+              <dd>Umeå, Sweden · from Shenzhen</dd>
+            </div>
+          </dl>
+        </div>
+        <div class="art-wrap">
+          <HelixArt />
+        </div>
       </section>
 
+      <div class="now-strip">
+        <span class="now-label">Now</span>
+        <p>Open to collaborations on microbiomes, reproducible pipelines, and AI for science.</p>
+        <a href="/about">More about me →</a>
+      </div>
+
       <section>
-        <h2 class="section-title">Selected Projects</h2>
+        <div class="section-head">
+          <span class="section-index">01</span>
+          <h2>Selected projects</h2>
+          <a href="/projects">All projects →</a>
+        </div>
         <div class="project-grid">
           {featuredProjects.map((project) => (
-            <ProjectCard 
+            <ProjectCard
               title={project.data.title}
               description={project.data.description}
               url={project.data.url}
@@ -180,40 +517,70 @@ const featuredProjects = (await getCollection('projects'))
             />
           ))}
         </div>
-        <a href="/projects" class="view-all">View all projects &rarr;</a>
       </section>
 
       <section>
-        <h2 class="section-title">Latest Writing</h2>
-        <ul class="blog-list">
+        <div class="section-head">
+          <span class="section-index">02</span>
+          <h2>Field notes</h2>
+          <a href="/gallery">Open gallery →</a>
+        </div>
+        <div class="field-grid">
+          {fieldNotes.map((note) => (
+            <a href="/gallery" class="field-card">
+              <div class="field-media">
+                <GalleryPlate
+                  art={note.data.art ?? "everyday"}
+                  alt={note.data.alt}
+                  label="Field note"
+                />
+              </div>
+              <div class="field-body">
+                <p class="field-title">{note.data.title}</p>
+                <span class="field-category">{note.data.category}</span>
+              </div>
+            </a>
+          ))}
+        </div>
+      </section>
+
+      <section>
+        <div class="section-head">
+          <span class="section-index">03</span>
+          <h2>Latest writing</h2>
+          <a href="/blog">All articles →</a>
+        </div>
+        <ul class="writing-list">
           {posts.map((post) => (
-            <li class="blog-item">
-              <a href={`/blog/${post.id}/`} class="blog-link">
-                <span class="title">{post.data.title}</span>
-                <span class="date"><FormattedDate date={post.data.pubDate} /></span>
+            <li class="writing-item">
+              <a href={`/blog/${post.id}/`} class="writing-link">
+                <span class="writing-date"><FormattedDate date={post.data.pubDate} /></span>
+                <span class="writing-title">{post.data.title}</span>
+                <span class="writing-tag">{post.data.tags?.[0] ?? "Note"}</span>
               </a>
             </li>
           ))}
         </ul>
-        <a href="/blog" class="view-all">Read more articles &rarr;</a>
       </section>
 
       <section>
-        <h2 class="section-title">Contact</h2>
-        <ul class="blog-list">
-          <li class="blog-item">
-            <a href="https://github.com/alienzj" class="blog-link">
-              <span class="title">GitHub (@alienzj)</span>
-              <span class="date">Source & Open Science</span>
-            </a>
-          </li>
-          <li class="blog-item">
-            <a href="/about" class="blog-link">
-              <span class="title">About & CV</span>
-              <span class="date">Background & Focus</span>
-            </a>
-          </li>
-        </ul>
+        <div class="section-head">
+          <span class="section-index">04</span>
+          <h2>Elsewhere</h2>
+        </div>
+        <div class="contact-grid">
+          <p>
+            The best work happens in the open. Find the code, the pipelines, and
+            the occasional notebook on GitHub — or start a conversation about a
+            microbiome problem worth solving.
+          </p>
+          <div class="contact-links">
+            <a class="contact-link" href="https://github.com/alienzj">GitHub <span>↗</span></a>
+            <a class="contact-link" href="https://github.com/ohmeta">OhMeta <span>↗</span></a>
+            <a class="contact-link" href="/about">About & CV <span>→</span></a>
+            <a class="contact-link" href="/rss.xml">RSS <span>→</span></a>
+          </div>
+        </div>
       </section>
     </main>
     <Footer />

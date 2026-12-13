@@ -1,0 +1,109 @@
+---
+interface Props {
+  art: 'sweden' | 'china' | 'lab' | 'everyday';
+  alt: string;
+  label?: string;
+}
+
+const { art, alt, label = 'Colour study' } = Astro.props;
+---
+
+<div class:list={["art-plate", `plate-${art}`]} role="img" aria-label={alt}>
+  <span class="plate-label">{label}</span>
+</div>
+
+<style>
+  .art-plate {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+  }
+
+  .art-plate::before,
+  .art-plate::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .plate-sweden {
+    background: linear-gradient(180deg, #e8f0f3 0%, #bad3df 58%, #f2e8cf 100%);
+  }
+  .plate-sweden::before {
+    top: auto;
+    height: 43%;
+    background: #244c3b;
+    clip-path: polygon(0 100%, 0 55%, 7% 68%, 13% 24%, 21% 62%, 30% 34%, 39% 70%, 48% 18%, 57% 62%, 66% 37%, 75% 70%, 84% 26%, 92% 58%, 100% 42%, 100% 100%);
+    opacity: 0.9;
+  }
+  .plate-sweden::after {
+    background:
+      radial-gradient(circle at 18% 24%, #fffdf8 0 1.5px, transparent 2px),
+      radial-gradient(circle at 35% 16%, #fffdf8 0 1px, transparent 1.5px),
+      radial-gradient(circle at 72% 22%, #fffdf8 0 1.5px, transparent 2px),
+      radial-gradient(circle at 86% 33%, #fffdf8 0 1px, transparent 1.5px),
+      radial-gradient(circle at 54% 76%, #fffdf8 0 1px, transparent 1.5px);
+    opacity: 0.8;
+  }
+
+  .plate-china {
+    background: linear-gradient(180deg, #54191d 0%, #a53429 55%, #d18a3f 100%);
+  }
+  .plate-china::before {
+    top: auto;
+    height: 36%;
+    background: #2a1417;
+    clip-path: polygon(0 100%, 0 56%, 17% 32%, 31% 58%, 45% 25%, 61% 55%, 76% 30%, 100% 60%, 100% 100%);
+    opacity: 0.85;
+  }
+  .plate-china::after {
+    background:
+      radial-gradient(circle at 27% 28%, #f4c45b 0 4.2%, transparent 4.4%),
+      radial-gradient(circle at 73% 23%, #f4c45b 0 3.2%, transparent 3.4%),
+      radial-gradient(circle at 52% 38%, #f4c45b 0 2.4%, transparent 2.6%);
+    filter: drop-shadow(0 0 10px rgba(244, 196, 91, 0.5));
+  }
+
+  .plate-lab {
+    background: radial-gradient(circle at 50% 42%, #2e5f4a 0%, #162a22 58%, #0c1712 100%);
+  }
+  .plate-lab::before {
+    background:
+      repeating-radial-gradient(circle at 50% 44%, transparent 0 28px, rgba(195, 226, 205, 0.22) 29px 30px, transparent 31px 46px);
+    opacity: 0.9;
+  }
+  .plate-lab::after {
+    background:
+      radial-gradient(circle at 50% 44%, rgba(195, 226, 205, 0.9) 0 2px, transparent 3px),
+      linear-gradient(115deg, transparent 46%, rgba(195, 226, 205, 0.3) 46.5% 47%, transparent 47.5%),
+      linear-gradient(65deg, transparent 46%, rgba(195, 226, 205, 0.3) 46.5% 47%, transparent 47.5%);
+  }
+
+  .plate-everyday {
+    background: linear-gradient(135deg, #f4e9d8 0%, #d8c8e1 62%, #b6a5c9 100%);
+  }
+  .plate-everyday::before {
+    background: linear-gradient(115deg, transparent 28%, rgba(255, 252, 244, 0.62) 29% 53%, transparent 54%);
+  }
+  .plate-everyday::after {
+    background:
+      radial-gradient(circle at 64% 67%, #74442f 0 12%, transparent 12.6%),
+      radial-gradient(circle at 64% 67%, rgba(116, 68, 47, 0.35) 0 18%, transparent 18.5%),
+      linear-gradient(90deg, transparent 62%, rgba(255, 252, 244, 0.5) 62.5% 63%, transparent 63.5%);
+  }
+
+  .plate-label {
+    position: absolute;
+    left: var(--space-4);
+    bottom: var(--space-4);
+    z-index: 2;
+    font-family: var(--font-mono);
+    font-size: 0.625rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #fffdf8;
+    mix-blend-mode: difference;
+  }
+</style>

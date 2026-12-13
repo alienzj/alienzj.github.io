@@ -1,119 +1,586 @@
 ---
-import Layout from '../layouts/BlogPost.astro';
+import BaseHead from '../components/BaseHead.astro';
+import Footer from '../components/Footer.astro';
+import Header from '../components/Header.astro';
+import { SITE_TITLE } from '../consts';
 ---
 
-<Layout
-	title="About & CV"
-	description="Microbiome Informatics Researcher & Bioinformatics Engineer"
-	pubDate={new Date('2026-03-13')}
-  category="Researcher Profile"
->
-	<div class="about-container">
-		<p class="intro">
-			Hi, I'm <strong>alienzj</strong>. I am a researcher and bioinformatics engineer 
-      dedicated to building tools for microbiome informatics and AI-powered scientific workflows.
-		</p>
+<!doctype html>
+<html lang="en">
+  <head>
+    <BaseHead
+      title={`About | ${SITE_TITLE}`}
+      description="Jie Zhu (alienzj) — bioinformatics researcher and PhD student in clinical microbiology at Umeå University, working on metagenomics, MAGs, and reproducible scientific software."
+    />
+    <style>
+      .about-main {
+        max-width: var(--max-width-site);
+      }
 
-		<section>
-			<h2>
-        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="section-icon"><path d="M10 2v7.31"/><path d="M14 9.3V1.99"/><path d="M8.5 2h7"/><path d="M14 9.3a6.5 6.5 0 1 1-4 0"/><path d="M5.52 16h12.96"/></svg>
-        Research & Work
-      </h2>
-			<p>
-				My work centers on <strong>metagenomics</strong> and the development of 
-        robust, reproducible pipelines. I focus on Metagenome-Assembled Genomes (MAGs) 
-        and high-throughput data analysis.
-			</p>
-      <p>
-        I am a co-founder of <strong>OhMeta</strong>, where I develop tools like 
-        <code>metapi</code>, <code>quantpi</code>, <code>rnapi</code>, <code>qiimepi</code>, 
-        <code>skillpi</code>, and <code>clawpi</code>.
-      </p>
-		</section>
+      .about-hero {
+        display: grid;
+        grid-template-columns: minmax(0, 1.35fr) minmax(260px, 0.65fr);
+        gap: clamp(2rem, 6vw, 6rem);
+        align-items: start;
+        padding: var(--space-12) 0 var(--space-16);
+        border-bottom: 1px solid var(--border);
+      }
 
-		<section>
-			<h2>
-        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="section-icon"><rect x="9" y="9" width="6" height="6"/><path d="M15 2v2"/><path d="M15 20v2"/><path d="M2 15h2"/><path d="M2 9h2"/><path d="M20 15h2"/><path d="M20 9h2"/><path d="M9 2v2"/><path d="M9 20v2"/><path d="M5 5h14v14H5z"/></svg>
-        AI for Science
-      </h2>
-			<p>
-				I am exploring how Large Language Models (LLMs) and autonomous agents 
-        can transform scientific discovery, specifically through workflow 
-        orchestration and automated data interpretation.
-			</p>
-		</section>
+      .eyebrow {
+        display: flex;
+        align-items: center;
+        gap: var(--space-3);
+        margin-bottom: var(--space-5);
+        font-family: var(--font-mono);
+        font-size: 0.6875rem;
+        font-weight: 700;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--accent);
+      }
 
-    <section>
-      <h2>
-        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="section-icon"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><line x1="10" y1="9" x2="8" y2="9"/></svg>
-        Curriculum Vitae
-      </h2>
-      <p>
-        For a more formal overview of my experience, you can view my 
-        <a href="/cv" class="cv-link">Curriculum Vitae (PDF-style HTML)</a>.
-      </p>
-    </section>
+      .eyebrow::before {
+        content: "";
+        width: 26px;
+        height: 1px;
+        background: var(--accent);
+      }
 
-		<section>
-			<h2>
-        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="section-icon"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-        Personal
-      </h2>
-			<p>
-				Outside of code, I enjoy cycling, HomeLab experimentation, indie games, 
-        and basketball. I am an INFJ — committed to meaningful contributions 
-        and open science.
-			</p>
-		</section>
+      .about-hero h1 {
+        font-size: clamp(3.4rem, 8vw, 6rem);
+        line-height: 0.95;
+        letter-spacing: -0.055em;
+        margin: 0 0 var(--space-3);
+      }
 
-    <blockquote>
-      "MAGs lives matter" 🦀
-    </blockquote>
-	</div>
-</Layout>
+      .about-hero .role {
+        font-family: var(--font-mono);
+        font-size: 0.75rem;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--text-muted);
+        margin-bottom: var(--space-8);
+      }
 
-<style>
-	.about-container {
-		max-width: 720px;
-		margin: 0 auto;
-	}
+      .about-hero .intro {
+        font-family: var(--font-display);
+        font-size: clamp(1.3rem, 2.2vw, 1.75rem);
+        line-height: 1.5;
+        color: var(--text-secondary);
+        max-width: 720px;
+        margin: 0;
+      }
 
-	.intro {
-		font-size: 1.4rem;
-		line-height: 1.6;
-		margin-bottom: var(--space-10);
-	}
+      .about-hero .intro strong {
+        color: var(--text-primary);
+        font-weight: 600;
+      }
 
-	section {
-		margin-bottom: var(--space-8);
-	}
+      .profile-card {
+        padding: var(--space-6);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md);
+        background: color-mix(in srgb, var(--bg-secondary) 72%, transparent);
+      }
 
-	h2 {
-		font-size: 1.2rem;
-		text-transform: uppercase;
-		letter-spacing: 0.1em;
-		color: var(--text-muted);
-		border-bottom: 1px solid var(--border-color);
-		padding-bottom: var(--space-2);
-		margin-bottom: var(--space-4);
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-	}
+      .profile-card dl {
+        margin: 0;
+      }
 
-  .section-icon {
-    color: var(--text-muted);
-    opacity: 0.8;
-  }
+      .profile-row {
+        display: grid;
+        grid-template-columns: 88px minmax(0, 1fr);
+        gap: var(--space-3);
+        padding: var(--space-3) 0;
+        border-bottom: 1px solid var(--border);
+        font-size: 0.875rem;
+      }
 
-  .cv-link {
-    font-weight: 600;
-    text-decoration: underline;
-  }
+      .profile-row:last-child {
+        border-bottom: 0;
+      }
 
-  blockquote {
-    margin-top: var(--space-12);
-    text-align: center;
-    font-size: 1.5rem;
-  }
-</style>
+      .profile-row dt {
+        font-family: var(--font-mono);
+        font-size: 0.625rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--text-muted);
+        padding-top: 0.15rem;
+      }
+
+      .profile-row dd {
+        margin: 0;
+        color: var(--text-secondary);
+        line-height: 1.45;
+      }
+
+      .profile-row dd a {
+        text-decoration: none;
+      }
+
+      .profile-links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-2);
+        margin-top: var(--space-5);
+      }
+
+      .profile-links a {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-1);
+        padding: var(--space-2) var(--space-3);
+        border: 1px solid var(--border);
+        border-radius: 9999px;
+        font-family: var(--font-mono);
+        font-size: 0.625rem;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        text-decoration: none;
+        color: var(--text-secondary);
+      }
+
+      .profile-links a:hover {
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+
+      .about-body {
+        display: grid;
+        grid-template-columns: minmax(0, 1.35fr) minmax(260px, 0.65fr);
+        gap: clamp(2rem, 6vw, 6rem);
+        padding-top: var(--space-16);
+      }
+
+      .about-copy {
+        min-width: 0;
+      }
+
+      .about-copy section {
+        margin-bottom: var(--space-16);
+      }
+
+      .section-label {
+        display: flex;
+        align-items: baseline;
+        gap: var(--space-3);
+        padding-bottom: var(--space-3);
+        margin-bottom: var(--space-6);
+        border-bottom: 1px solid var(--border);
+        font-family: var(--font-mono);
+        font-size: 0.6875rem;
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--accent);
+      }
+
+      .section-label span {
+        color: var(--text-muted);
+        font-weight: 500;
+      }
+
+      .about-copy h3 {
+        font-family: var(--font-display);
+        font-size: 1.35rem;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+        margin: 0 0 var(--space-2);
+      }
+
+      .about-copy p {
+        color: var(--text-secondary);
+        line-height: 1.75;
+        margin: 0 0 var(--space-4);
+      }
+
+      .about-copy p:last-child {
+        margin-bottom: 0;
+      }
+
+      .about-copy a {
+        text-decoration-thickness: 1px;
+      }
+
+      .timeline {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+      }
+
+      .timeline li {
+        display: grid;
+        grid-template-columns: 118px minmax(0, 1fr);
+        gap: var(--space-4);
+        padding: var(--space-4) 0;
+        border-bottom: 1px solid var(--border);
+        margin: 0;
+      }
+
+      .timeline li:last-child {
+        border-bottom: 0;
+      }
+
+      .timeline .period {
+        font-family: var(--font-mono);
+        font-size: 0.625rem;
+        line-height: 1.5;
+        letter-spacing: 0.04em;
+        color: var(--text-muted);
+        padding-top: 0.15rem;
+      }
+
+      .timeline .role-title {
+        display: block;
+        font-weight: 600;
+        color: var(--text-primary);
+        margin-bottom: 2px;
+      }
+
+      .timeline .place {
+        display: block;
+        font-size: 0.875rem;
+        line-height: 1.5;
+        color: var(--text-secondary);
+      }
+
+      .publication-list {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+        counter-reset: pubs;
+      }
+
+      .publication-list li {
+        position: relative;
+        padding: var(--space-4) 0 var(--space-4) var(--space-8);
+        border-bottom: 1px solid var(--border);
+        margin: 0;
+      }
+
+      .publication-list li:last-child {
+        border-bottom: 0;
+      }
+
+      .publication-list li::before {
+        counter-increment: pubs;
+        content: counter(pubs, decimal-leading-zero);
+        position: absolute;
+        left: 0;
+        top: var(--space-4);
+        font-family: var(--font-mono);
+        font-size: 0.625rem;
+        color: var(--accent);
+      }
+
+      .publication-list .pub-title {
+        display: block;
+        font-weight: 600;
+        line-height: 1.45;
+        color: var(--text-primary);
+        margin-bottom: var(--space-1);
+      }
+
+      .publication-list .pub-venue {
+        font-family: var(--font-mono);
+        font-size: 0.6875rem;
+        line-height: 1.5;
+        color: var(--text-muted);
+      }
+
+      .about-aside {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-8);
+      }
+
+      .aside-card {
+        padding: var(--space-5);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md);
+      }
+
+      .aside-card h2 {
+        font-family: var(--font-mono);
+        font-size: 0.6875rem;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--text-muted);
+        border: 0;
+        padding: 0;
+        margin: 0 0 var(--space-4);
+      }
+
+      .aside-card p {
+        margin: 0;
+        font-size: 0.9rem;
+        line-height: 1.65;
+        color: var(--text-secondary);
+      }
+
+      .aside-card ul {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+      }
+
+      .aside-card li {
+        padding: var(--space-2) 0;
+        border-bottom: 1px solid var(--border);
+        font-family: var(--font-mono);
+        font-size: 0.6875rem;
+        line-height: 1.5;
+        margin: 0;
+      }
+
+      .aside-card li:last-child {
+        border-bottom: 0;
+      }
+
+      .aside-card li a {
+        text-decoration: none;
+      }
+
+      .aside-card li a:hover {
+        color: var(--accent);
+        text-decoration: underline;
+      }
+
+      @media (max-width: 900px) {
+        .about-hero,
+        .about-body {
+          grid-template-columns: 1fr;
+        }
+        .profile-card {
+          max-width: 520px;
+        }
+        .about-aside {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+        }
+      }
+
+      @media (max-width: 640px) {
+        .about-hero h1 {
+          font-size: 3.4rem;
+        }
+        .about-aside {
+          grid-template-columns: 1fr;
+        }
+        .timeline li {
+          grid-template-columns: 1fr;
+          gap: var(--space-1);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <Header />
+    <main class="wide-main about-main fade-in">
+      <div class="about-hero">
+        <div>
+          <div class="eyebrow">About</div>
+          <h1>Jie Zhu</h1>
+          <div class="role">Bioinformatics · Metagenomics · Reproducible software</div>
+          <p class="intro">
+            I am a <strong>PhD student in clinical microbiology at Umeå University</strong>,
+            working at the intersection of microbial ecology, metagenomics, and
+            scientific software. I care about making the invisible visible — and
+            making the analysis reproducible enough to trust.
+          </p>
+        </div>
+
+        <aside class="profile-card">
+          <dl>
+            <div class="profile-row">
+              <dt>Now</dt>
+              <dd>PhD student, Department of Clinical Microbiology, Umeå University</dd>
+            </div>
+            <div class="profile-row">
+              <dt>Before</dt>
+              <dd>Bioinformatician, CUHK Faculty of Medicine · HKU-Pasteur · BGI-SZ</dd>
+            </div>
+            <div class="profile-row">
+              <dt>Based</dt>
+              <dd>Umeå, Sweden · from Shenzhen, China</dd>
+            </div>
+            <div class="profile-row">
+              <dt>ORCID</dt>
+              <dd>
+                <a href="https://orcid.org/0000-0002-5789-6296" target="_blank" rel="noopener noreferrer">
+                  0000-0002-5789-6296
+                </a>
+              </dd>
+            </div>
+          </dl>
+          <div class="profile-links">
+            <a href="https://orcid.org/0000-0002-5789-6296" target="_blank" rel="noopener noreferrer">ORCID ↗</a>
+            <a href="https://github.com/alienzj" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+            <a href="mailto:jie.zhu@umu.se">Email</a>
+          </div>
+        </aside>
+      </div>
+
+      <div class="about-body">
+        <div class="about-copy">
+          <section>
+            <div class="section-label">Research <span>01</span></div>
+            <h3>Microbial communities, from reads to meaning</h3>
+            <p>
+              My work centres on metagenomics and the recovery of
+              metagenome-assembled genomes (MAGs). I am interested in how
+              microbial communities vary across hosts, environments, and time —
+              and in the computational choices that shape the answer.
+            </p>
+            <p>
+              At Umeå University I work in clinical microbiology, where the
+              questions are both ecological and medical. The through-line is
+              the same: build robust pipelines, understand the uncertainty, and
+              make the analysis legible to the people who need it.
+            </p>
+          </section>
+
+          <section>
+            <div class="section-label">Appointments <span>02</span></div>
+            <ul class="timeline">
+              <li>
+                <span class="period">2026 — present</span>
+                <span>
+                  <span class="role-title">PhD Student</span>
+                  <span class="place">Department of Clinical Microbiology, Umeå University · Umeå, Sweden</span>
+                </span>
+              </li>
+              <li>
+                <span class="period">2022 — 2025</span>
+                <span>
+                  <span class="role-title">Bioinformatician</span>
+                  <span class="place">Faculty of Medicine, The Chinese University of Hong Kong · Hong Kong</span>
+                </span>
+              </li>
+              <li>
+                <span class="period">2021 — 2022</span>
+                <span>
+                  <span class="role-title">Research Assistant</span>
+                  <span class="place">HKU-Pasteur Research Pole, School of Public Health, Li Ka Shing Faculty of Medicine, HKU · Hong Kong</span>
+                </span>
+              </li>
+              <li>
+                <span class="period">2016 — 2021</span>
+                <span>
+                  <span class="role-title">Bioinformatics Assistant Researcher</span>
+                  <span class="place">Center of Metagenomics Research, BGI-SZ Research · Shenzhen, China</span>
+                </span>
+              </li>
+            </ul>
+          </section>
+
+          <section>
+            <div class="section-label">Education <span>03</span></div>
+            <ul class="timeline">
+              <li>
+                <span class="period">2012 — 2016</span>
+                <span>
+                  <span class="role-title">BSc in Bioinformatics</span>
+                  <span class="place">College of Informatics, Huazhong Agricultural University · Wuhan, China</span>
+                </span>
+              </li>
+            </ul>
+          </section>
+
+          <section>
+            <div class="section-label">Selected publications <span>04</span></div>
+            <ol class="publication-list">
+              <li>
+                <a class="pub-title" href="https://doi.org/10.1038/s41467-026-70142-7" target="_blank" rel="noopener noreferrer">
+                  Gut microbiome composition and strain-sharing in multiplex autism spectrum disorder families
+                </a>
+                <span class="pub-venue">Nature Communications · 2026</span>
+              </li>
+              <li>
+                <a class="pub-title" href="https://doi.org/10.1093/bioinformatics/btaf106" target="_blank" rel="noopener noreferrer">
+                  BioArchLinux: community-driven fresh reproducible software repository for life sciences
+                </a>
+                <span class="pub-venue">Bioinformatics · 2025</span>
+              </li>
+              <li>
+                <a class="pub-title" href="https://doi.org/10.1002/mco2.70104" target="_blank" rel="noopener noreferrer">
+                  Early-life antibiotic exposure aggravates hepatic steatosis through enhanced endotoxemia and lipotoxic effects driven by gut Parabacteroides
+                </a>
+                <span class="pub-venue">MedComm · 2025</span>
+              </li>
+              <li>
+                <a class="pub-title" href="https://doi.org/10.1016/j.gpb.2021.01.005" target="_blank" rel="noopener noreferrer">
+                  Life History Recorded in the Vagino-Cervical Microbiome Along with Multi-Omes
+                </a>
+                <span class="pub-venue">Genomics, Proteomics & Bioinformatics · 2022</span>
+              </li>
+              <li>
+                <a class="pub-title" href="https://doi.org/10.1016/j.gpb.2021.05.001" target="_blank" rel="noopener noreferrer">
+                  Over 50,000 Metagenomically Assembled Draft Genomes for the Human Oral Microbiome Reveal New Taxa
+                </a>
+                <span class="pub-venue">Genomics, Proteomics & Bioinformatics · 2022</span>
+              </li>
+            </ol>
+          </section>
+
+          <section>
+            <div class="section-label">Open source <span>05</span></div>
+            <p>
+              I am a co-founder of <a href="https://github.com/ohmeta">OhMeta</a>,
+              where we build practical tools for microbiome analysis. I also
+              contribute to open scientific infrastructure, including
+              <a href="https://github.com/snakemake">Snakemake</a>,
+              <a href="https://github.com/bioconda">BioConda</a>, and
+              <a href="https://github.com/metagenome-atlas">Metagenome Atlas</a>.
+            </p>
+          </section>
+        </div>
+
+        <aside class="about-aside">
+          <div class="aside-card">
+            <h2>Toolbox</h2>
+            <ul>
+              <li>Metagenomics · MAGs · strain sharing</li>
+              <li>Snakemake · Nextflow · reproducible pipelines</li>
+              <li>Python · R · workflow automation</li>
+              <li>NixOS · Linux · open-source infrastructure</li>
+              <li>LLMs and agents for scientific workflows</li>
+            </ul>
+          </div>
+
+          <div class="aside-card">
+            <h2>Software</h2>
+            <ul>
+              <li><a href="https://github.com/ohmeta/metapi" target="_blank" rel="noopener noreferrer">metapi ↗</a></li>
+              <li><a href="https://github.com/ohmeta/quantpi" target="_blank" rel="noopener noreferrer">quantpi ↗</a></li>
+              <li><a href="https://github.com/ohmeta/rnapi" target="_blank" rel="noopener noreferrer">rnapi ↗</a></li>
+              <li><a href="https://github.com/ohmeta" target="_blank" rel="noopener noreferrer">OhMeta ↗</a></li>
+            </ul>
+          </div>
+
+          <div class="aside-card">
+            <h2>Outside the lab</h2>
+            <p>
+              Cycling, homelab experiments, indie games, basketball, and a
+              camera roll that is slowly becoming a gallery. I am an INFJ,
+              committed to open science and to life between Shenzhen and Umeå.
+            </p>
+          </div>
+
+          <div class="aside-card">
+            <h2>More</h2>
+            <ul>
+              <li><a href="/cv">Curriculum vitae →</a></li>
+              <li><a href="/gallery">Field notes →</a></li>
+              <li><a href="/blog">Writing →</a></li>
+              <li><a href="https://orcid.org/0000-0002-5789-6296" target="_blank" rel="noopener noreferrer">ORCID ↗</a></li>
+            </ul>
+          </div>
+        </aside>
+      </div>
+    </main>
+    <Footer />
+  </body>
+</html>

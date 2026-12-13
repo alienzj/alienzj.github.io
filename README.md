@@ -1,69 +1,93 @@
-# Astro Starter Kit: Blog
+# alienzj.org
 
-```sh
-npm create astro@latest -- --template blog
+Personal site of **Jie Zhu (alienzj)** — microbiome informatics, reproducible
+pipelines, field notes from Shenzhen to Umeå, and the HeyOS documentation
+browser.
+
+Built with [Astro 6](https://astro.build/), MDX, content collections, and a
+private-git submodule for the dotfiles documentation.
+
+## Stack
+
+- Astro + MDX content collections
+- Static output, deployed to GitHub Pages
+- `src/content/dotfiles` → private `alienzj/dotfiles` submodule
+- `src/content/blog` → Markdown/MDX posts with inline SVG figures
+- `src/content/gallery` → YAML metadata for the photo/colour-study gallery
+- Sharp image optimization via `astro:assets`
+
+## Local Development
+
+```bash
+npm install
+npm run dev       # http://localhost:4321
+npm run build     # production build into dist/
+npm run preview   # preview the production build
 ```
 
-> 🧑‍🚀 **Seasoned astronaut?** Delete this file. Have fun!
+Node.js 22.12+ is required.
 
-Features:
+## Dotfiles Submodule
 
-- ✅ Minimal styling (make it your own!)
-- ✅ 100/100 Lighthouse performance
-- ✅ SEO-friendly with canonical URLs and Open Graph data
-- ✅ Sitemap support
-- ✅ RSS Feed support
-- ✅ Markdown & MDX support
+The documentation browser reads directly from the private dotfiles repository:
 
-## 🚀 Project Structure
-
-Inside of your Astro project, you'll see the following folders and files:
-
-```text
-├── public/
-├── src/
-│   ├── components/
-│   ├── content/
-│   ├── layouts/
-│   └── pages/
-├── astro.config.mjs
-├── README.md
-├── package.json
-└── tsconfig.json
+```bash
+git submodule update --init --recursive
+git submodule update --remote src/content/dotfiles
 ```
 
-Astro looks for `.astro` or `.md` files in the `src/pages/` directory. Each page is exposed as a route based on its file name.
+The GitHub Actions workflow expects a repository secret named
+`DOTFILES_TOKEN`: a fine-grained personal access token with **Contents:
+Read-only** access to `alienzj/dotfiles`. Without it, the submodule checkout
+fails in CI.
 
-There's nothing special about `src/components/`, but that's where we like to put any Astro/React/Vue/Svelte/Preact components.
+The public docs surface intentionally excludes `CHECK.md` and
+`github-student.md` (private operational notes) and the duplicate
+`CLAUDE.md`/`GEMINI.md` symlinks. `AGENTS.md` is the canonical agent guide.
 
-The `src/content/` directory contains "collections" of related Markdown and MDX documents. Use `getCollection()` to retrieve posts from `src/content/blog/`, and type-check your frontmatter using an optional schema. See [Astro's Content Collections docs](https://docs.astro.build/en/guides/content-collections/) to learn more.
+## Site Sections
 
-Any static assets, like images, can be placed in the `public/` directory.
+- `/` — editorial homepage with the DNA/culture-dish hero, selected projects,
+  field notes, and latest writing.
+- `/about` — ORCID-backed profile: current appointment, previous positions,
+  education, selected publications, and links.
+- `/gallery` — field notes from Shenzhen and Umeå. Seed entries are CSS colour
+  studies; real photographs can be added without changing the layout.
+- `/blog` — technical writing and research notebooks.
+- `/dotfiles` — the HeyOS documentation browser, generated from the submodule.
+- `/cv` — a print-friendly CV aligned with the ORCID record.
+- `/tags/[tag]` — archive pages for blog tags.
+
+## Adding Gallery Photos
+
+1. Put the image under `src/assets/gallery/`.
+2. Add a YAML entry under `src/content/gallery/`:
+
+```yaml
+title: First snow
+category: Sweden
+location: Umeå, Sweden
+date: 2026-12-14
+image: ../../assets/gallery/first-snow.jpg
+alt: A snow-covered birch tree outside the lab.
+caption: The first proper snow of the season.
+featured: true
+order: 10
+```
+
+The gallery prefers `image` when present and falls back to the generated
+`art` colour study. The homepage previews the first three entries by `order`.
 
 ## Deployment
 
-Pushes to `main` deploy to GitHub Pages. The `src/content/dotfiles` submodule
-is a private repository, so the workflow expects a repository secret named
-`DOTFILES_TOKEN`: a fine-grained personal access token with **Contents:
-Read-only** access to `alienzj/dotfiles`. Without it, the checkout step fails.
+Pushes to `main` deploy to GitHub Pages via `.github/workflows/deploy.yml`.
+The workflow checks out submodules recursively using `DOTFILES_TOKEN`.
 
-## 🧞 Commands
+## ORCID
 
-All commands are run from the root of the project, from a terminal:
-
-| Command                   | Action                                           |
-| :------------------------ | :----------------------------------------------- |
-| `npm install`             | Installs dependencies                            |
-| `npm run dev`             | Starts local dev server at `localhost:4321`      |
-| `npm run build`           | Build your production site to `./dist/`          |
-| `npm run preview`         | Preview your build locally, before deploying     |
-| `npm run astro ...`       | Run CLI commands like `astro add`, `astro check` |
-| `npm run astro -- --help` | Get help using the Astro CLI                     |
-
-## 👀 Want to learn more?
-
-Check out [our documentation](https://docs.astro.build) or jump into our [Discord server](https://astro.build/chat).
+Jie Zhu — [0000-0002-5789-6296](https://orcid.org/0000-0002-5789-6296)
 
 ## Credit
 
-This theme is based off of the lovely [Bear Blog](https://github.com/HermanMartinus/bearblog/).
+The original Astro layout was based on the [Bear Blog](https://github.com/HermanMartinus/bearblog/)
+theme and has since been redesigned for this site.
